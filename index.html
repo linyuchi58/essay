@@ -596,9 +596,11 @@ function one(s){const r=s.result,t=textOf(s),chk=q=>inText(t,q)?'':' <span class
  ${r.polish.length?`<section><h3>句子升級</h3>${r.polish.map((x,i)=>`<p><span class="soft">原句</span> <span class="q">${esc(x.original)}</span>${chk(x.original)}<br><span class="soft">試試看</span> ${ed(`polish.${i}.improved`,x.improved,'q ok')}</p>`).join('')}</section>`:''}
  <section><h3>總評</h3>${greet(s)?`<p style="margin:0">${esc(greet(s))}</p>`:''}${ed('summary',r.summary)}</section></div>`;
  return h+'</div>'}
+let lastNotice=null;
 function render(){
  document.querySelectorAll('nav button').forEach(b=>+b.dataset.v===S.view?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'));
- const m=$('#main'),open=[...m.querySelectorAll('details')].map(d=>d.open);m.innerHTML=[v1,v2,v3][S.view-1]();m.querySelectorAll('details').forEach((d,i)=>d.open=!!open[i]);drawDock()}
+ const m=$('#main'),open=[...m.querySelectorAll('details')].map(d=>d.open);m.innerHTML=[v1,v2,v3][S.view-1]();m.querySelectorAll('details').forEach((d,i)=>d.open=!!open[i]);drawDock();
+ if(notice!==lastNotice){lastNotice=notice;if(notice)$('#main .note[role=alert]')?.scrollIntoView({block:'center'})}}
 function drawDock(){const d=$('#dock');d.hidden=!(run||adding);if(d.hidden)return;
  d.innerHTML=`<div class="bar"><span class="msg">${esc(dockMsg||'準備中')}</span>${dockP==null?'':`<progress max="1" value="${dockP}"></progress>`}${run?'<button data-act="stop">停止</button>':''}</div>`}
 
