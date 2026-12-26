@@ -153,7 +153,7 @@ const OPT={
  greet:[['dear','親愛的〇〇同學：'],['name','〇〇：'],['none','不加稱呼']],
  tier:[['free','免費額度'],['paid','已綁定付款（Paid）']]
 };
-const DEF={via:'api',svc:'gemini',tier:'free',remember:true,ocrModel:'gemini-3.8-flash',gradeModel:'gemini-4-hydrogen',topic:'',prompt:'',focus:'',roster:'',age:'auto',style:OPT.style[0][0],score:'range',min:60,max:99,genre:'auto',length:'full',greet:'dear',pause:true,relay:true,bri:100,con:100,enh:true};
+const DEF={via:'api',svc:'gemini',tier:'free',remember:true,ocrModel:'gemini-3.8-flash',gradeModel:'gemini-4-hydrogen',topic:'',prompt:'',focus:'',roster:'',age:'auto',style:OPT.style[0][0],score:'range',min:60,max:99,genre:'auto',length:'full',greet:'dear',pause:true,relay:true,reread:'auto',bri:100,con:100,enh:true};
 let S={v:1,view:1,set:{...DEF},pages:[],students:[],cur:'all',demo:false};
 let KEY='',MODELS=[DEF.ocrModel,DEF.gradeModel,'gemini-3.6-flash',...LITE],keyMsg='',notice=null,run=null;
 const URLS=new Map();
@@ -192,15 +192,15 @@ function plan(){
  const G=P?S.students.filter(needGrade).length+(R?Math.max(0,Math.min(P,R-S.students.length)):Math.ceil(P/2.5)):S.students.filter(needGrade).length;
  const size=(role,n,per,lo,hi)=>paid()||isLite(s[role+'Model'])?per:clamp(Math.ceil(n/Math.max(1,chain(role).filter(m=>!isLite(m)).slice(0,role==='ocr'?2:1).reduce((t,m)=>t+leftOf(m),0)*.7)),lo,hi);
  const ob=size('ocr',P,2,4,6),gb=size('grade',G,1,2,4);
- return{P,G,ob,gb,oc:Math.ceil(P/ob),gc:Math.ceil(G/gb)}}
+ return{P,G,ob,gb,oc:Math.ceil(P/ob*(s.via==='web'||s.reread==='once'?1:s.reread==='twice'?2:1.5)),gc:Math.ceil(G/gb)}}
 const busy=new Map(),MAXWAIT=9e5;let hq=false; // hq：重做單頁時，先等主要模型 90 秒才用 Flash-Lite
 /* 依序嘗試模型：忙線就先換下一個，主要模型都忙才用 Flash-Lite，全部都忙才等待 */
-async function relay(role,parts,schema,sys,sig){
+async function relay(role,parts,schema,sys,sig,avoid){
  let waited=0;
  for(;;){const first=S.set[role+'Model'],all=chain(role).filter(m=>!isDead(m)),now=Date.now();
   if(!all.length){const e=new DayQuota(first,false);e.role=role;throw e}
   if(hq&&!all.some(x=>!isLite(x)))waited=9e4;
-  const main=all.filter(m=>!isLite(m)||m===first),idle=l=>l.filter(m=>!(busy.get(m)?.until>now));
+  const main=all.filter(m=>!isLite(m)||m===first).sort((x,y)=>(x===avoid)-(y===avoid)),idle=l=>l.filter(m=>!(busy.get(m)?.until>now));
   const soon=main.filter(m=>busy.get(m)?.rate&&busy.get(m).until>now);
   const m=idle(main)[0]||(soon.length||hq&&waited<9e4*SPEED?null:idle(all)[0]);
   if(!m){const rate=soon.length>0,until=Math.min(...(rate?soon:hq&&waited<9e4*SPEED?main:all).map(x=>busy.get(x).until));
@@ -313,16 +313,16 @@ async function shots(p){
 
 /* ========== 第一段：辨識 ========== */
 const str={type:'string'},int={type:'integer'},bool={type:'boolean'},arr=(items,x={})=>({type:'array',items,...x}),obj=p=>({type:'object',properties:p,required:Object.keys(p)});
-const OCR_SCHEMA=obj({pages:arr(obj({photo:{type:'integer',description:'照片編號'},seat:{type:'string',description:'座號，只留數字；看不到就給空字串'},name:{type:'string',description:'學生姓名；看不到或被塗黑就給空字串'},title:{type:'string',description:'作文題目；看不到就給空字串'},page_no:{type:'integer',description:'紙上寫的頁碼；沒有就給 0'},is_first_page:{type:'boolean',description:'這一頁是否為一篇作文的開頭'},continues_paragraph:{type:'boolean',description:'本頁第一段是否接續前一頁未完的段落'},line_count:{type:'integer',description:'先數正文共有幾行（直式就是幾直行），攤開兩頁要合計，整行空白不算'},lines:arr(obj({t:{type:'string',description:'這一行的文字，稿紙上的一行就是一筆'},new:{type:'boolean',description:'這一行是否為新段落的開頭（行首空格）'}}),{description:'正文逐行謄錄，筆數要等於 line_count，不含題目、班級、座號、姓名'}),doubts:arr(obj({text:{type:'string',description:'有疑慮的字詞，照抄 lines 內的寫法'},note:{type:'string',description:'簡短說明疑慮'}})),problem:{type:'string',description:'照片模糊、裁切、反光、空白頁等問題；沒有就給空字串'}}))});
+const OCR_SCHEMA=obj({pages:arr(obj({photo:{type:'integer',description:'照片編號'},seat:{type:'string',description:'座號，只留數字；看不到就給空字串'},name:{type:'string',description:'學生姓名；看不到或被塗黑就給空字串'},title:{type:'string',description:'作文題目；看不到就給空字串'},page_no:{type:'integer',description:'紙上寫的頁碼；沒有就給 0'},is_first_page:{type:'boolean',description:'這一頁是否為一篇作文的開頭'},continues_paragraph:{type:'boolean',description:'本頁第一段是否接續前一頁未完的段落'},line_count:{type:'integer',description:'先數正文共有幾行（直式就是幾直行），攤開兩頁要合計，整行空白不算'},cells_per_line:{type:'integer',description:'有格子的稿紙，一行有幾格；沒有格子就給 0'},lines:arr(obj({t:{type:'string',description:'這一行的文字，一格一個字元，標點也佔一格；劃掉的格子寫 ■，空白格寫 ＿'},new:{type:'boolean',description:'這一行是否為新段落的開頭（行首空格）'}}),{description:'正文逐行謄錄，筆數要等於 line_count，不含題目、班級、座號、姓名'}),doubts:arr(obj({text:{type:'string',description:'有疑慮的字詞，照抄 lines 內的寫法'},note:{type:'string',description:'簡短說明疑慮'}})),problem:{type:'string',description:'照片模糊、裁切、反光、空白頁等問題；沒有就給空字串'}}))});
 const OCR_SYS=`你是臺灣學校的手寫稿謄錄員。每張照片是學生手寫作文的一頁，或攤開的左右兩頁，請逐張謄錄成繁體中文。
 
 謄錄原則：
 1. 先判斷書寫方向。直式稿紙由右往左逐行、每行由上往下讀；橫式則由左往右、由上往下。攤開兩頁的直式稿紙，先讀完整個右頁，再讀左頁；橫式相反。
 2. 忠實照抄。錯別字、漏字、贅字、重複、不通順的句子都要原樣保留，因為老師要靠這份謄本批改。即使你知道正確寫法，也不可以更正。注音照抄。
-3. 塗掉或劃掉的字不要抄；用插入符號補寫的字放回它該在的位置。老師的紅筆批改痕跡不要抄。
+3. 塗掉或劃掉的字不要抄出內容；用插入符號補寫的字放回它該在的位置。老師的紅筆批改痕跡不要抄。
 4. 看不清楚的字以「□」代替，不要猜。讀得出來但不太確定的字照抄，並列入 doubts。
 5. 筆畫寫錯、電腦打不出來的字，寫出學生想寫的那個字，並在 doubts 註明「字形有誤」。
-6. 先數正文有幾行，填入 line_count，再一行一筆寫進 lines。謄完後逐行回頭核對，最容易漏掉的是整行跳過，特別是相鄰兩行開頭或結尾的字相似的地方。劃掉整行的文字給空字串。分段依照行首空格判斷，文字中不要有空格。
+6. 先數正文有幾行，填入 line_count，再一行一筆寫進 lines。謄完後逐行回頭核對，最容易漏掉的是整行跳過，特別是相鄰兩行開頭或結尾的字相似的地方。有格子的稿紙請一格一格抄：每格一個字元，標點佔一格，刪節號「……」和破折號「——」各佔兩格，劃掉的格子寫「■」，段落開頭等空白格寫「＿」，段落最後剩下的空格不用寫。這樣每一行的字元數會等於格數，請用它檢查每一行有沒有漏字；擠在同一格的標點照樣補上。
 7. 每張照片獨立判讀，不要用其他照片的內容補字，也不要依內容推測姓名。姓名、座號只抄紙上寫的。
 8. 每張照片都要有一筆結果，photo 填照片編號，依編號順序排列。空白頁的 lines 給空陣列。
 
@@ -337,29 +337,76 @@ const fixP=t=>String(t||'').replace(/[﹁┐┓╗¬｢﹂└┗╚┘┛╝∟�
 /* 只是在講標點寫成直式的疑慮，不需要老師確認 */
 const realDoubt=d=>d.text&&(norm(fixP(d.text))||!/引號|符號|標點|直式|直行|代替|手寫|方向|轉向/.test(d.note||''));
 const cleanD=l=>(l||[]).filter(realDoubt).map(d=>({text:fixP(d.text),note:fixP(d.note)}));
-const joinLines=o=>fixP(Array.isArray(o.lines)?o.lines.reduce((s,l)=>{const t=String(l.t||'').replace(/\s+/g,'');return t?s+(s&&l.new?'\n':'')+t:s},''):(o.paragraphs||[]).map(t=>String(t).replace(/\s+/g,'')).filter(Boolean).join('\n'));
+const bare=t=>fixP(String(t||'').replace(/[\s■＿_]+/g,''));
+const isP=c=>/[，。、；：？！…—「」『』（）《》〈〉]/.test(c);
+/* 把 AI 的回覆整理成一行一筆；段落開頭以行首空白格為準 */
+function toLines(o){if(!Array.isArray(o.lines))return null;const L=o.lines.map(l=>({t:fixP(String(l.t||'').replace(/\s+/g,'').replace(/_/g,'＿')),n:!!l.new})).filter(l=>l.t),pad=L.some(l=>/^＿/.test(l.t));
+ for(const l of L)l.n=pad?/^＿/.test(l.t):l.n&&!/^■/.test(l.t);return L}
+const joinLines=L=>L.reduce((s,l)=>{const t=bare(l.t);return t?s+(s&&l.n?'\n':'')+t:s},'');
+/* 每行應有的格數：以最常見的長度為準 */
+function cellsOf(L,said){const c={};for(const l of L){const n=[...l.t].length;c[n]=(c[n]||0)+1}const[m,k]=Object.entries(c).sort((x,y)=>y[1]-x[1]||y[0]-x[0])[0]||[0,0];return+said>5&&(c[said]||0)>=Math.max(2,L.length*.3)?+said:+m>5&&k>=Math.max(3,L.length*.4)?+m:0}
+const fits=(t,m,end)=>{const n=[...t].length;return n===m||end&&n<m||n>m&&n-m<=Math.min(2,[...t].filter(isP).length)};
+const isEnd=(L,i)=>i===L.length-1||L[i+1].n;
 /* 稿紙每行格數固定，用行數和每行字數找出可能漏抄的地方 */
-function lineCheck(o){if(!Array.isArray(o.lines)||o.lines.length<4)return[];const D=[],L=o.lines.map(l=>[...String(l.t||'').replace(/\s+/g,'')].length),m=[...L].sort((x,y)=>x-y)[Math.floor(L.length*.6)];
- if(o.line_count&&o.line_count!==o.lines.length)D.push({text:'',note:`原稿數到 ${o.line_count} 行，實際抄了 ${o.lines.length} 行，請對照有沒有漏行或多行`});
- const odd=[];L.forEach((n,i)=>{const end=i===L.length-1||o.lines[i+1].new;if(n>0&&(n>m+3||!end&&n<m-2))odd.push({text:fixP(String(o.lines[i].t).replace(/\s+/g,'')),note:`第 ${i+1} 行有 ${n} 個字，其他行大約 ${m} 個字，請對照有沒有漏字或漏行`})});
- if(odd.length>4)D.push({text:'',note:`有 ${odd.length} 行的字數不整齊，這一頁可能漏抄，請仔細對照或重新辨識`});else D.push(...odd);return D.slice(0,6)}
+function lineCheck(L,said,count){if(!L||L.length<4)return[];const D=[],m=cellsOf(L,said);
+ if(count&&count!==L.length)D.push({text:'',note:`原稿數到 ${count} 行，實際抄了 ${L.length} 行，請對照有沒有漏行或多行`});
+ const len=l=>[...l.t].length,med=L.map(len).sort((x,y)=>x-y)[Math.floor(L.length*.6)],odd=[];
+ L.forEach((l,i)=>{const n=len(l),e=isEnd(L,i);if(m?!fits(l.t,m,e):!e&&n<med*.6)odd.push({text:bare(l.t),note:`第 ${i+1} 行抄了 ${n} 格，${m?`稿紙一行是 ${m} 格`:`其他行大約 ${med} 格`}，請對照有沒有漏字或多字`})});
+ if(odd.length>4)D.push({text:'',note:`有 ${odd.length} 行的字數和格數不合，這一頁可能漏抄，請仔細對照`});else D.push(...odd);return D}
+/* 引號應該成對。直式引號的方向容易看反，能確定的就改正，其他的列出來 */
+function quoteCheck(t){const D=[],c=[...t],Q=c.map((x,i)=>'「」'.includes(x)?i:-1).filter(i=>i>=0);let open=-1;const cx=i=>c.slice(Math.max(0,i-4),i+5).join('').replace(/\n/g,'');
+ Q.forEach((i,k)=>{if(c[i]==='「'){if(open>=0)D.push({text:cx(open),note:'這個上引號找不到對應的下引號'});open=i;return}
+  if(open>=0){open=-1;return}
+  const nx=Q[k+1],pv=c[i-1];if(nx!==undefined&&c[nx]==='」'&&(!pv||/[，。！？：；…\n]/.test(pv))){const was=cx(i);c[i]='「';open=i;D.push({at:c.slice(0,i).filter(x=>x!=='\n').length,text:cx(i),alt:was,note:'引號方向已依前後文改成上引號'})}
+  else D.push({text:cx(i),note:'這個下引號找不到對應的上引號，也可能是把逗號看成引號'})});
+ if(open>=0)D.push({text:cx(open),note:'這個上引號找不到對應的下引號，如果對話接到下一頁則沒有問題'});return{t:c.join(''),D}}
+/* 兩段文字的相似度（0 到 1） */
+function sim(a,b){a=[...bare(a)];b=[...bare(b)];if(!a.length||!b.length)return a.length===b.length?1:0;let p=new Array(b.length+1).fill(0);for(const x of a){const q=[0];for(let j=1;j<=b.length;j++)q[j]=x===b[j-1]?p[j-1]+1:Math.max(p[j],q[j-1]);p=q}return 2*p[b.length]/(a.length+b.length)}
+/* 逐行對齊兩次的辨識結果。能用格數判斷的自動採用，判斷不了的列給老師看 */
+function mergeRead(A,B){
+ const X=A.lines,Y=B.lines;if(!X||!Y||!X.length||!Y.length)return A;
+ const n=X.length,k=Y.length,S_=X.map(x=>Y.map(y=>sim(x.t,y.t))),F=Array.from({length:n+1},()=>new Float64Array(k+1));
+ for(let i=n-1;i>=0;i--)for(let j=k-1;j>=0;j--)F[i][j]=Math.max(F[i+1][j],F[i][j+1],S_[i][j]>=.45?F[i+1][j+1]+S_[i][j]:0);
+ const m=cellsOf(X,A.cells)||cellsOf(Y,B.cells),out=[],alt=[];let i=0,j=0;const pos=()=>out.slice(0,-1).reduce((z,l)=>z+[...bare(l.t)].length,0);
+ /* 這一行的內容如果大多已經出現在第一次的結果裡，只是斷行不同，就不重複補 */
+ const all=bare(X.map(l=>l.t).join('')),known=t=>{const c=[...bare(t)];let h=0;for(let i=0;i<c.length-1;i++)h+=all.includes(c[i]+c[i+1]);return h>(c.length-1)*.6};
+ const only=(l,second)=>{const good=m?fits(l.t,m,l.end):bare(l.t).length>3;if(second&&(!good||known(l.t)))return;out.push({t:l.t,n:l.n});alt.push({at:pos(),text:bare(l.t),note:second?'第一次漏了這一行，已用第二次的結果補上':'這一行只有第一次讀到，請對照'})};
+ X.forEach((l,q)=>l.end=isEnd(X,q));Y.forEach((l,q)=>l.end=isEnd(Y,q));
+ while(i<n||j<k){
+  if(i<n&&j<k&&S_[i][j]>=.45&&Math.abs(F[i][j]-F[i+1][j+1]-S_[i][j])<1e-9){const x=X[i++],y=Y[j++];
+   const bx=bare(x.t),by=bare(y.t);if(bx===by){out.push({t:x.t,n:x.n&&y.n});continue}
+   const fx=m&&fits(x.t,m,x.end),fy=m&&fits(y.t,m,y.end),ex=m&&[...x.t].length===m,ey=m&&[...y.t].length===m;
+   const gap=t=>Math.abs([...t].length-m),near_=m&&!fx&&!fy&&gap(y.t)<gap(x.t),second=fy&&!fx||ey&&!ex&&!x.end||near_,use=second?y:x,oth=second?x:y;out.push({t:use.t,n:x.n&&y.n});
+   const p=[...bare(use.t)],q=[...bare(oth.t)];let s=0;while(s<p.length&&s<q.length&&p[s]===q[s])s++;let e=0;while(e<p.length-s&&e<q.length-s&&p[p.length-1-e]===q[q.length-1-e])e++;
+   const a0=Math.max(0,s-3),e0=Math.max(0,e-3);alt.push({at:pos()+a0,text:p.slice(a0,p.length-e0).join(''),alt:q.slice(a0,q.length-e0).join(''),note:near_?'兩次讀的不同，已採用字數較接近格數的這一種':(second||fx&&!fy||ex&&!ey)?'兩次讀的不同，已採用字數符合格數的這一種':'兩次讀的不同'})}
+  else if(j>=k||i<n&&F[i+1][j]>=F[i][j+1])only(X[i++],false);else only(Y[j++],true)}
+ for(const l of out)delete l.end;
+ const q=quoteCheck(joinLines(out)),flat=[...q.t.replace(/\n/g,'')];for(const z of alt)z.text=flat.slice(z.at,z.at+[...z.text].length).join('');
+ for(let z=alt.length-1;z>=0;z--)if(alt[z].alt===alt[z].text)alt[z].note='兩次讀的引號方向不同，已依前後文採用這一種',delete alt[z].alt;
+ q.D=q.D.filter(d=>d.at===undefined||!alt.some(z=>d.at>=z.at&&d.at<z.at+[...z.text].length));const seen=d=>alt.some(z=>z.text.includes(d.text)||d.text.includes(z.text));
+ return{...A,seat:A.seat||B.seat,name:A.name||B.name,title:A.title||B.title,no:A.no||B.no,lines:out,text:q.t,twice:true,lite:liteOcr(A)&&liteOcr(B),model:A.model===B.model?A.model+' 讀兩次':`${A.model}、${B.model} 各讀一次`,
+  doubts:[...alt,...q.D.filter(d=>d.alt||!seen(d)),...lineCheck(out,A.cells,0).filter(d=>!d.text||!seen(d)),...[...A.said,...B.said].filter((d,z,l)=>l.findIndex(y=>y.text===d.text)===z&&q.t.includes(d.text)&&!seen(d))].map(d=>({text:d.text,...(d.alt?{alt:d.alt}:{}),note:d.note})).sort((x,y)=>flat.join('').indexOf(x.text)-flat.join('').indexOf(y.text)).slice(0,20)}}
+const liteOcr=o=>o.lite??isLite(o.model||'');
 function putOcr(ps,data,model){
+ const read=o=>{const L=toLines(o),said=cleanD(o.doubts),q=quoteCheck(L?joinLines(L):(o.paragraphs||[]).map(bare).filter(Boolean).join('\n')),lc=lineCheck(L,o.cells_per_line,o.line_count);return{lines:L,cells:o.cells_per_line||0,said,text:q.t,issue:lc.length+q.D.length+said.length+([...q.t].includes('□')?1:0),doubts:[...lc,...q.D,...said].slice(0,20)}};
  const left=[];
  ps.forEach((p,i)=>{const o=data?.pages?.find(x=>+x.photo===i+1);
-  if(o){p.ocr={seat:String(o.seat||'').replace(/\D/g,''),name:String(o.name||'').replace(/\s/g,''),title:String(o.title||'').trim(),no:o.page_no||0,first:!!o.is_first_page,cont:!!o.continues_paragraph,text:joinLines(o),doubts:[...lineCheck(o),...cleanD(o.doubts)].slice(0,20),problem:o.problem||'',model:model};delete p.err}
+  if(o){p.ocr={seat:String(o.seat||'').replace(/\D/g,''),name:String(o.name||'').replace(/\s/g,''),title:String(o.title||'').trim(),no:o.page_no||0,first:!!o.is_first_page,cont:!!o.continues_paragraph,...read(o),problem:o.problem||'',model:model};delete p.err}
   else left.push(p)});
  save();
  return left}
-async function ocrBatch(ps,sig,depth=0){
+async function ocrBatch(ps,sig,depth=0,avoid){
  const parts=[];
  for(let i=0;i<ps.length;i++){const S_=await shots(ps[i]);for(const[n,d]of S_)parts.push({text:S_.length>1?`照片 ${i+1}（${n}）`:`照片 ${i+1}`},{inlineData:{mimeType:'image/jpeg',data:d},mediaResolution:{level:'MEDIA_RESOLUTION_ULTRA_HIGH'}})}
  parts.push({text:`以上共 ${ps.length} 張照片，請逐頁謄錄。`});
- const r=await relay('ocr',parts,OCR_SCHEMA,OCR_SYS,sig);
+ const r=await relay('ocr',parts,OCR_SCHEMA,OCR_SYS,sig,avoid);
  const left=putOcr(ps,r.data,r.model);
  if(!left.length)return;
  if(depth>=2||left.length===1&&depth>=1){for(const p of left){p.err=1;p.ocr={seat:'',name:'',title:'',no:0,first:false,cont:false,text:'',doubts:[],problem:'AI 沒有讀出這一頁，請重新辨識或自行輸入'}}save();return}
  const h=left.length===ps.length?Math.ceil(left.length/2):left.length;
- for(let i=0;i<left.length;i+=h)await ocrBatch(left.slice(i,i+h),sig,depth+1)}
+ for(let i=0;i<left.length;i+=h)await ocrBatch(left.slice(i,i+h),sig,depth+1,avoid)}
+/* 換一個模型再讀一次，然後比對。中途失敗就保留第一次的結果 */
+async function ocrAgain(ps,sig){const A=ps.map(p=>p.ocr);try{await ocrBatch(ps,sig,0,A[0].model)}finally{ps.forEach((p,i)=>{if(p.ocr!==A[i])p.ocr=p.ocr.text?mergeRead(A[i],p.ocr):A[i];delete p.err});save()}}
 
 /* ========== 第二段：把頁面組成每位學生的作品（在本機完成） ========== */
 function roster(){return S.set.roster.split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^(\d+)[\s,，、.．\t]*(.*)$/);return m?{seat:String(+m[1]),name:m[2].replace(/\s/g,'')}:{seat:'',name:l.replace(/\s/g,'')}})}
@@ -457,7 +504,7 @@ function tell(t){dockSub=t;drawDock()}
 function say(t,p){dockMsg=t;if(p!==undefined)dockP=p;drawDock()}
 async function pool(items,size,n,fn,tick){const q=[];for(let i=0;i<items.length;i+=size)q.push(items.slice(i,i+size));const total=q.length;let done=0,err=null;tick(0,total);
  await Promise.all(Array.from({length:Math.min(n,q.length)},async()=>{while(q.length&&!err){const b=q.shift();try{await fn(b);tick(++done,total)}catch(e){err||=e}}}));if(err)throw err}
-const lt=()=>{const p=S.pages.filter(x=>isLite(x.ocr?.model||'')).length,s=S.students.filter(x=>isLite(x.result?.model||'')).length;return p||s?`主要模型塞車或額度用完，有 ${[p&&p+' 頁辨識',s&&s+' 份評語'].filter(Boolean).join('、')}改用較精簡的 Flash-Lite，請多核對。`:''};
+const lt=()=>{const p=S.pages.filter(x=>x.ocr&&liteOcr(x.ocr)).length,s=S.students.filter(x=>isLite(x.result?.model||'')).length;return p||s?`主要模型塞車或額度用完，有 ${[p&&p+' 頁辨識',s&&s+' 份評語'].filter(Boolean).join('、')}改用較精簡的 Flash-Lite，請多核對。`:''};
 async function start(only){
  if(run)return;
  if(S.set.via==='web'){if(S.set.score==='range'&&!(+S.set.min<+S.set.max)){notice={err:1,t:'百分制的最低分要小於最高分。'};S.view=1;return render()}notice=null;if(S.demo)return;S.view=4;save();return webPrep(only&&{k:'grade',items:only})}
@@ -469,9 +516,11 @@ async function start(only){
   if(!only){
    const pl=plan(),todo=S.pages.filter(p=>!p.ocr);
    if(todo.length){await pool(todo,pl.ob,n,b=>ocrBatch(b,sig),(d,t)=>say(`辨識照片裡的文字，完成 ${d} / ${t} 批（共 ${todo.length} 頁）`,d/t));}
-   const before=S.students.length;group();
+   const again=S.set.reread==='once'?[]:todo.filter(p=>p.ocr?.lines&&!p.ocr.twice&&(S.set.reread==='twice'||p.ocr.issue));let skipped=0;
+   if(again.length)try{await pool(again,pl.ob,n,b=>ocrAgain(b,sig),(d,t)=>say(`再讀一次並比對，完成 ${d} / ${t} 批（共 ${again.length} 頁）`,d/t))}catch(e){if(!(e instanceof DayQuota||e instanceof Fatal))throw e;skipped=again.filter(p=>!p.ocr.twice).length}
+   group();
    const fl=S.students.some(s=>s.flags.length&&!s.result);
-   if(todo.length&&S.set.pause&&fl){S.view=2;notice={t:`辨識完成，共 ${S.students.length} 位學生。標黃線的作品需要您看一下，確認後按「開始批改」。`};return}
+   if(todo.length&&S.set.pause&&fl){S.view=2;notice={t:`辨識完成，共 ${S.students.length} 位學生。標黃線的作品需要您看一下，確認後按「開始批改」。${skipped?`有 ${skipped} 頁因為模型忙線或額度不足，沒有讀第二次。`:''}`};return}
   }
   const ss=only||S.students.filter(needGrade),pl2=plan();if(only&&only.length>1)pl2.gb=paid()?1:3;
   if(ss.length){await pool(ss,only?.length===1?1:pl2.gb,n,b=>gradeBatch(b,sig),(d,t)=>say(`批改作文，完成 ${d} / ${t} 批（共 ${ss.length} 位）`,d/t));}
@@ -613,7 +662,7 @@ const OCR_FMT=b=>`
 輸出格式
 只輸出一個 JSON 程式碼區塊，前後不要有任何說明。字串裡的雙引號一律改用「」，換行寫成 \\n。每張照片一筆，不可省略：
 \`\`\`json
-{"batch":"${b}","pages":[{"photo":1,"seat":"座號數字或空字串","name":"姓名或空字串","title":"題目或空字串","page_no":0,"is_first_page":true,"continues_paragraph":false,"line_count":2,"lines":[{"t":"第一行文字","new":true},{"t":"第二行文字","new":false}],"doubts":[{"text":"不確定的字詞","note":"原因"}],"problem":"照片問題或空字串"}]}
+{"batch":"${b}","pages":[{"photo":1,"seat":"座號數字或空字串","name":"姓名或空字串","title":"題目或空字串","page_no":0,"is_first_page":true,"continues_paragraph":false,"line_count":2,"cells_per_line":14,"lines":[{"t":"＿＿第一行文字","new":true},{"t":"第二行文字","new":false}],"doubts":[{"text":"不確定的字詞","note":"原因"}],"problem":"照片問題或空字串"}]}
 \`\`\`
 page_no 是紙上寫的頁碼，沒有就填 0。is_first_page 表示這頁是一篇作文的開頭。continues_paragraph 表示本頁第一段接續前一頁未完的段落。line_count 是正文的行數，lines 是稿紙上一行一筆，筆數要等於 line_count；new 表示這一行是新段落的開頭。lines 不含題目、班級、座號、姓名。`;
 function gradeFmt(b){const s=S.set,sc=s.score==='range'?`"score":${Math.round((+s.min+ +s.max)/2)},`:s.score==='six'?'"score":4,':s.score==='grade'?'"score":"甲",':'';return`
@@ -721,7 +770,7 @@ function v1(){const s=S.set,n=S.pages.length;
  <label class="check"><input type="checkbox" data-set="remember"${s.remember?' checked':''}><span>在這台電腦記住金鑰（公用電腦請取消）</span></label>
  ${fld('帳戶類型',sel('tier',OPT.tier))}
  ${s.tier==='paid'?'<div class="note">在 AI Studio 的金鑰清單標示 Paid，才算已綁定付款。Google AI Pro 訂閱和 API 是分開計費的，只有訂閱請選「免費額度」。</div>':''}${s.tier==='free'?'<div class="note">免費額度的內容，Google 可能用來改進產品，也可能有人工審閱，條款要求不要傳送個人資料。請先點照片遮住姓名，只留座號；或改用已綁定付款的金鑰，內容不會用於改進產品。</div>':''}
- <details><summary>模型設定</summary><div style="margin-top:10px">${fld('辨識手寫字',sel('ocrModel',mo(s.ocrModel)))}${fld('撰寫評語',sel('gradeModel',mo(s.gradeModel)))}<label class="check"><input type="checkbox" data-set="relay"${s.relay?' checked':''}><span>模型忙線或額度用完時，自動換其他模型</span></label><p class="soft">每個模型的免費額度分開計算。實際額度請看 <a href="https://aistudio.google.com/rate-limit" target="_blank" rel="noopener">AI Studio</a>。</p></div></details>`}</div>
+ <details><summary>模型設定</summary><div style="margin-top:10px">${fld('辨識手寫字',sel('ocrModel',mo(s.ocrModel)))}${fld('手寫辨識核對',sel('reread',[['auto','有疑點的頁面自動讀第二次'],['twice','每頁都讀兩次（最準，次數加倍）'],['once','只讀一次']]))}${fld('撰寫評語',sel('gradeModel',mo(s.gradeModel)))}<label class="check"><input type="checkbox" data-set="relay"${s.relay?' checked':''}><span>模型忙線或額度用完時，自動換其他模型</span></label><p class="soft">每個模型的免費額度分開計算。實際額度請看 <a href="https://aistudio.google.com/rate-limit" target="_blank" rel="noopener">AI Studio</a>。</p></div></details>`}</div>
  <div class="sheet"><h2>這次的作業</h2>
  ${fld('作文題目',`<input data-set="topic" value="${esc(s.topic)}" placeholder="留空會從稿紙上讀取">`)}
  ${fld('題目說明或引導文字',`<textarea data-set="prompt" rows="2">${esc(s.prompt)}</textarea>`)}
@@ -834,10 +883,10 @@ function drawV(){const p=pg(V.id),i=S.pages.indexOf(p),o=p.ocr,s=stu(p.sid),b=ru
  ${V.draw?'<div class="note" style="margin:0">在照片上拖曳，框住姓名。黑色部分不會送給 AI。</div>':''}
  ${o?`<label class="field" style="margin:0"><span>這一頁屬於</span><select id="vstu"${b}>${S.students.map(x=>`<option value="${x.id}"${x===s?' selected':''}>${esc(label(x))}</option>`).join('')}<option value="new">新的學生…</option></select></label>
  ${s&&s.pages.length>1?`<div class="row"><span class="soft">在這位學生的第 ${s.pages.indexOf(p.id)+1} 頁，共 ${s.pages.length} 頁</span><button data-act="ord" data-d="-1"${s.pages[0]===p.id?' disabled':b}>往前移</button><button data-act="ord" data-d="1"${s.pages.at(-1)===p.id?' disabled':b}>往後移</button></div>`:''}
- <div class="row"><label for="vtext" style="margin-right:auto"><b>辨識文字</b> <span class="soft">可以直接修改，自動存檔${o.model?`。由 ${esc(o.model)} 辨識`:''}</span></label><button data-act="vundo"${o.raw===undefined?' hidden':''}>還原成 AI 辨識</button></div>
+ <div class="row"><label for="vtext" style="margin-right:auto"><b>辨識文字</b> <span class="soft">可以直接修改，自動存檔${o.model?`。由 ${esc(o.model)}${o.twice?'':' 辨識'}`:''}</span></label><button data-act="vundo"${o.raw===undefined?' hidden':''}>還原成 AI 辨識</button></div>
  <textarea id="vtext" spellcheck="false">${esc(o.text)}</textarea><div class="note" id="vstale" style="margin:0"${s?.result&&stale(s)||run&&o.raw!==undefined?'':' hidden'}>${run?'批改進行中。改過的文字如果沒趕上這次批改，完成後會提醒您重新批改。':'原文改過了，評語還是舊的。改完後可以重新批改這位學生。'}</div>
- ${isLite(o.model||'')?'<div class="note" style="margin:0">這一頁是主要模型塞車時，由較精簡的 Flash-Lite 辨識的，容易漏字。建議晚點按「重新辨識這頁」。</div>':''}${o.problem?`<div class="note" style="margin:0">${esc(o.problem)}</div>`:''}
- ${o.doubts.length?`<div><b>請對照原稿確認</b> <span class="soft">點選可以跳到文字中的位置</span><ul class="flags">${o.doubts.map((d,k)=>`<li>${d.text?`<button class="link q" data-act="vjump" data-i="${k}">${esc(d.text)}</button>　`:''}${esc(d.note)}</li>`).join('')}</ul></div>`:''}`
+ ${liteOcr(o)?'<div class="note" style="margin:0">這一頁是主要模型塞車時，由較精簡的 Flash-Lite 辨識的，容易漏字。建議晚點按「重新辨識這頁」。</div>':''}${o.problem?`<div class="note" style="margin:0">${esc(o.problem)}</div>`:''}
+ ${o.doubts.length?`<div><b>請對照原稿確認</b> <span class="soft">點選可以跳到文字中的位置</span><ul class="flags">${o.doubts.map((d,k)=>`<li>${d.text?`<button class="link q" data-act="vjump" data-i="${k}">${esc(d.text)}</button>　`:''}${esc(d.note)}${d.alt?`<br>另一種讀法 <span class="q">${esc(d.alt)}</span> <button data-act="vswap" data-i="${k}">改用這個</button>`:''}</li>`).join('')}</ul></div>`:''}`
  :`<div class="row"><button data-act="ordp" data-d="-1"${i?b:' disabled'}>順序往前</button><button data-act="ordp" data-d="1"${i<S.pages.length-1?b:' disabled'}>順序往後</button><span class="soft">第 ${i+1} 張</span></div><p class="soft">還沒有辨識。</p>`}
  ${run?'<p class="soft" style="margin:0">批改進行中，旋轉、分組和刪除要等做完才能使用。</p>':''}
  <div class="row" style="margin-top:auto">${o&&!p.txt?`<button data-act="reocr"${b}>重新辨識這頁</button>`:''}${s?.result&&stale(s)?`<button data-act="vregrade"${b}>重新批改這位學生</button>`:''}<button class="danger" data-act="delp"${b}>刪除這頁</button></div></div></div>`;
@@ -881,6 +930,7 @@ const ACT={
  vreset:()=>{Object.assign(S.set,{bri:100,con:100,enh:true});save();drawV()},
  vundo:()=>{const o=pg(V.id).ocr;if(!confirm('要放棄這一頁改過的文字，還原成 AI 辨識的內容嗎？'))return;o.text=o.raw;delete o.raw;save();drawV()},
  vjump:d=>{const t=$('#vtext'),q=pg(V.id).ocr.doubts[+d.i].text,k=t.value.replace(/\n/g,'').indexOf(q);if(k<0)return;let s=0,n=0;while(n<k||t.value[s]==='\n'){if(t.value[s]!=='\n')n++;s++}let e=s,m=0;while(m<q.length){if(t.value[e]!=='\n')m++;e++}t.focus();t.setSelectionRange(s,e);t.scrollTop=Math.max(0,t.scrollHeight*s/t.value.length-t.clientHeight/2)},
+ vswap:d=>{const o=pg(V.id).ocr,x=o.doubts[+d.i],s=o.text.replace(/\n/g,'').indexOf(x.text);if(s<0){alert('文字已經改過，找不到原來的位置，請直接修改。');return}const c=[...o.text.matchAll(/[^\n]/g)].map(m=>m.index),i=c[s],j=c[s+x.text.length-1]+1;if(o.raw===undefined)o.raw=o.text;o.text=o.text.slice(0,i)+x.alt+o.text.slice(j);[x.text,x.alt]=[x.alt,x.text];x.note='已改用另一種讀法';save();drawV()},
  vregrade:()=>{const s=stu(pg(V.id).sid);$('#dlg').close();start([s])},
  restale:()=>{const l=S.students.filter(stale);if(l.length&&confirm(`要重新批改原文改過的 ${l.length} 位嗎？他們現在的評語會被蓋掉，包括您改過的內容。`))start(l)},
  vnav:d=>{V={...V,id:S.pages[S.pages.findIndex(p=>p.id===V.id)+ +d.d].id};drawV()},
@@ -891,7 +941,7 @@ const ACT={
  ordp:d=>{const a=S.pages,i=a.findIndex(p=>p.id===V.id),j=i+ +d.d;[a[i],a[j]]=[a[j],a[i]];save();drawV()},
  delp:async()=>{const p=pg(V.id);if(!confirm('要刪除這一頁嗎？'))return;const s=stu(p.sid);if(s)s.pages=s.pages.filter(x=>x!==p.id);S.pages=S.pages.filter(x=>x!==p);dropEmpty();await dbDo('img','readwrite',o=>o.delete(p.id));MEM.delete(p.id);dropEnh(p.id);save();$('#dlg').close()},
  reocr:async()=>{if(S.set.via==='web'){const p=pg(V.id);$('#dlg').close();S.view=4;notice=null;webPrep({k:'ocr',items:[p]});return}if(!KEY){alert('請先在第一步貼上 Gemini 金鑰。');return}const p=pg(V.id),id=p.id,keep=p.ocr;$('#dlg').close();run=new AbortController();say('重新辨識這一頁',null);render();
-  try{hq=true;await ocrBatch([p],run.signal,1);notice={t:'這一頁已重新辨識。'}}catch(e){p.ocr=keep;if(e instanceof FreeKey){S.set.tier='free'}notice={err:1,t:e instanceof FreeKey?'這組金鑰還是免費額度，已改回免費設定，請再試一次。':e instanceof DayQuota?`${e.model} 今天的免費額度用完了。`:e instanceof Stop?'已停止。':e.message}}finally{hq=false;run=null;dockSub='';save();render();if(pg(id))view(id)}}
+  try{hq=true;await ocrBatch([p],run.signal,1);if(p.ocr.lines&&S.set.reread!=='once'){say('再讀一次並比對',null);try{await ocrAgain([p],run.signal)}catch(e){if(!(e instanceof DayQuota||e instanceof Fatal))throw e}}notice={t:p.ocr.twice?'這一頁已讀兩次並比對。':'這一頁已重新辨識。'}}catch(e){if(!p.ocr?.text)p.ocr=keep;if(e instanceof FreeKey){S.set.tier='free'}notice={err:1,t:e instanceof FreeKey?'這組金鑰還是免費額度，已改回免費設定，請再試一次。':e instanceof DayQuota?`${e.model} 今天的免費額度用完了。`:e instanceof Stop?'已停止。':e.message}}finally{hq=false;run=null;dockSub='';save();render();if(pg(id))view(id)}}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled)ACT[b.dataset.act](b.dataset,b)});
 $('#dlg').addEventListener('close',()=>{V=null;render()});
