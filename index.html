@@ -1116,8 +1116,11 @@ function gzPages(s,g){if(EN())return enPages(s,g);
    if(g.hang&&PUNC.test(ch)&&i>0&&last&&TK[i-1].t!=='\n'){last.sub.push(ch);pos[i]=last;return}c++;k=0}
   const n=Math.floor(c/g.cols),q={n,c:c%g.cols,k,ch,i,z,sub:[]};page(n).ch.push(q);last=q;if(i>=0)pos[i]=q;k++};
  const title=titleOf(s),plainZ=x=>zyOn?zyOf(toks(x)):[];
- if(title){k=g.cells>=12?4:2;const z=plainZ(title);toks(title).forEach((x,i)=>put(x,-1,z[i]));c++;k=0}
- if(g.name&&(s.name||s.seat)){const n=[...(s.seat?s.seat+'號':'')+s.name],z=plainZ(n.join(''));k=Math.max(0,g.cells-n.length-1);n.forEach((x,i)=>put(x,-1,z[i]));c++;k=0}
+ /* 題目和座號姓名同一行：題目在上，座號姓名靠最下方；真的放不下才分成兩行 */
+ const tt=toks(title),nn=g.name&&(s.name||s.seat)?[...(s.seat?s.seat+'號':'')+s.name]:[],room=g.cells-nn.length-(nn.length&&g.cells-nn.length-tt.length>2?1:0);
+ if(tt.length){const top=Math.max(0,Math.min(g.cells>=12?4:2,(nn.length?room-1:g.cells)-tt.length)),z=plainZ(title);k=top;tt.forEach((x,i)=>put(x,-1,z[i]))}
+ if(nn.length){if(tt.length&&(c>0||k>=room)){c++;k=0}const z=plainZ(nn.join(''));k=Math.max(0,room);nn.forEach((x,i)=>put(x,-1,z[i]))}
+ if(tt.length||nn.length){c++;k=0}last=null;
  const ind=poem?0:2;k=ind;TK.forEach((x,i)=>{if(x.t==='\n'){c++;k=ind;last=null}else put(x.t,i,Z[i])});const endC=c;page(Math.floor(c/g.cols));
  const RED='#d0142c',sw=.35,over=[];
  const R0=cell+av; /* 紅筆欄的起點 */
