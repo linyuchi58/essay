@@ -131,7 +131,10 @@ const uid=()=>Math.random().toString(36).slice(2,10);
 const sleep=(ms,sig)=>new Promise((ok,no)=>{if(sig?.aborted)return no(new Stop());const t=setTimeout(ok,ms);sig?.addEventListener('abort',()=>{clearTimeout(t);no(new Stop())},{once:true})});
 class Stop extends Error{}
 class DayQuota extends Error{constructor(model,none){super('quota');this.model=model;this.none=none}}
-const RELAY={ocr:['gemini-3.8-flash','gemini-3.6-flash'],grade:['gemini-4-hydrogen','gemini-3.6-flash','gemini-3.8-flash']};
+class Busy extends Error{constructor(sec,rate){super('busy');this.sec=sec;this.rate=rate}} // 模型忙線，或每分鐘次數到上限
+class FreeKey extends Error{} // 老師選了付費，但金鑰其實是免費額度
+const LITE=['gemini-3.5-flash-lite','gemini-3.1-flash-lite'];
+const RELAY={ocr:['gemini-3.8-flash','gemini-3.6-flash','gemini-4-hydrogen',...LITE],grade:['gemini-4-hydrogen','gemini-3.8-flash','gemini-3.6-flash',...LITE]};
 class Fatal extends Error{}
 const API='https://generativelanguage.googleapis.com/v1beta/';
 
@@ -143,11 +146,11 @@ const OPT={
  genre:[['auto','自動判斷'],...['記敘文','抒情文','說明文','議論文','童詩','故事／小說','劇本'].map(x=>[x,x])],
  length:[['full','詳盡'],['short','精簡']],
  greet:[['dear','親愛的〇〇同學：'],['name','〇〇：'],['none','不加稱呼']],
- tier:[['free','免費額度'],['paid','付費帳戶']]
+ tier:[['free','免費額度'],['paid','已綁定付款（Paid）']]
 };
 const DEF={tier:'free',remember:true,ocrModel:'gemini-3.8-flash',gradeModel:'gemini-4-hydrogen',topic:'',prompt:'',focus:'',roster:'',age:'auto',style:OPT.style[0][0],score:'range',min:60,max:99,genre:'auto',length:'full',greet:'dear',pause:true,relay:true};
 let S={v:1,view:1,set:{...DEF},pages:[],students:[],cur:'all',demo:false};
-let KEY='',MODELS=[DEF.ocrModel,DEF.gradeModel,'gemini-3.6-flash','gemini-3.5-flash-lite'],keyMsg='',notice=null,run=null;
+let KEY='',MODELS=[DEF.ocrModel,DEF.gradeModel,'gemini-3.6-flash',...LITE],keyMsg='',notice=null,run=null;
 const URLS=new Map();
 
 /* ========== 本機儲存（關掉網頁也能接著做） ========== */
@@ -170,7 +173,7 @@ const markDead=m=>{const u=usage();u.dead=[...new Set([...(u.dead||[]),m])];ls.s
 const isDead=m=>(usage().dead||[]).includes(m);
 const leftOf=m=>isDead(m)?0:Math.max(0,dayCap(m)-used(m));
 /* 這項工作可以依序使用哪些模型：先用老師選的，額度用完才換下一個 */
-const chain=role=>{const first=S.set[role+'Model'];return paid()||!S.set.relay?[first]:[...new Set([first,...RELAY[role].filter(m=>MODELS.includes(m))])]};
+const chain=role=>{const first=S.set[role+'Model'];return !S.set.relay?[first]:[...new Set([first,...RELAY[role].filter(m=>MODELS.includes(m))])]};
 const isLite=m=>/lite/.test(m);
 const dayCap=m=>isLite(m)?500:20;
 function resetAt(){ // 找出下一個太平洋時間午夜，換成使用者當地時間
@@ -182,14 +185,29 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 function plan(){
  const s=S.set,P=S.pages.filter(p=>!p.ocr).length,R=roster().length;
  const G=P?S.students.filter(needGrade).length+(R?Math.max(0,Math.min(P,R-S.students.length)):Math.ceil(P/2.5)):S.students.filter(needGrade).length;
- const size=(role,n,per,lo,hi)=>paid()||isLite(s[role+'Model'])?per:clamp(Math.ceil(n/Math.max(1,chain(role).slice(0,role==='ocr'?9:1).reduce((t,m)=>t+leftOf(m),0)*.7)),lo,hi);
+ const size=(role,n,per,lo,hi)=>paid()||isLite(s[role+'Model'])?per:clamp(Math.ceil(n/Math.max(1,chain(role).filter(m=>!isLite(m)).slice(0,role==='ocr'?2:1).reduce((t,m)=>t+leftOf(m),0)*.7)),lo,hi);
  const ob=size('ocr',P,2,4,8),gb=size('grade',G,1,2,4);
  return{P,G,ob,gb,oc:Math.ceil(P/ob),gc:Math.ceil(G/gb)}}
+const busy=new Map(),MAXWAIT=9e5;
+/* 依序嘗試模型：忙線就先換下一個，主要模型都忙才用 Flash-Lite，全部都忙才等待 */
 async function relay(role,parts,schema,sys,sig){
- for(;;){const c=chain(role),m=c.find(x=>!isDead(x));
-  if(!m){const e=new DayQuota(c[0],false);e.role=role;throw e}
-  try{const r=await gemini(m,parts,schema,sys,sig);r.model=m;return r}
-  catch(e){if(!(e instanceof DayQuota))throw e;e.role=role;markDead(m);if(chain(role).every(isDead))throw e;say(`${m} 的額度用完了，換下一個模型接著做`)}}}
+ let waited=0;
+ for(;;){const first=S.set[role+'Model'],all=chain(role).filter(m=>!isDead(m)),now=Date.now();
+  if(!all.length){const e=new DayQuota(first,false);e.role=role;throw e}
+  const main=all.filter(m=>!isLite(m)||m===first),idle=l=>l.filter(m=>!(busy.get(m)?.until>now));
+  const soon=main.filter(m=>busy.get(m)?.rate&&busy.get(m).until>now);
+  const m=idle(main)[0]||(soon.length?null:idle(all)[0]);
+  if(!m){const rate=soon.length>0,until=Math.min(...(rate?soon:all).map(x=>busy.get(x).until));
+   if(waited>MAXWAIT*SPEED)throw new Fatal('Google 的模型塞車超過 15 分鐘，先停在這裡。做完的部分都已存好，請晚一點按「繼續」。');
+   waited+=until-now;
+   for(let n;(n=until-Date.now())>0;){tell(rate?`免費額度有每分鐘次數上限，${Math.ceil(n/1000)} 秒後自動繼續`:`Google 的模型都在塞車，${Math.ceil(n/1000)} 秒後自動再試`);await sleep(Math.min(1000,n),sig)}
+   continue}
+  tell(`正在使用 ${m}`);
+  try{const r=await gemini(m,parts,schema,sys,sig);busy.delete(m);r.model=m;return r}
+  catch(e){
+   if(e instanceof Busy){const n=(busy.get(m)?.n||0)+1,s=e.rate?e.sec:Math.min(600,60*2**(n-1));busy.set(m,{n:e.rate?0:n,rate:e.rate,until:Date.now()+s*1000*SPEED});continue}
+   if(!(e instanceof DayQuota))throw e;
+   markDead(m)}}}
 
 /* ========== Gemini 呼叫 ========== */
 const lastStart={};const noUltra=new Set();
@@ -205,11 +223,11 @@ async function gemini(model,parts,schema,sys,sig){
   const body={systemInstruction:{parts:[{text:sys}]},contents:[{role:'user',parts:ps}],generationConfig:{responseMimeType:'application/json',responseJsonSchema:schema}};
   let r,j;
   const ac=new AbortController(),off=()=>ac.abort();sig.addEventListener('abort',off,{once:true});
-  const to=setTimeout(off,3e5);
-  try{addUse(model);r=await fetch(API+'models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':KEY},body:JSON.stringify(body),signal:ac.signal});j=await r.json().catch(()=>({}))}
-  catch(e){if(sig.aborted)throw new Stop();if(tries<2){say('連線中斷，稍後自動重試');await sleep(8000*SPEED,sig);continue}throw new Fatal('連不上 Google 的服務。請檢查網路後按「繼續」，已完成的部分都還在。')}
+  let late=false;const to=setTimeout(()=>{late=true;off()},18e4);
+  try{r=await fetch(API+'models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':KEY},body:JSON.stringify(body),signal:ac.signal});j=await r.json().catch(()=>({}))}
+  catch(e){if(sig.aborted)throw new Stop();if(late)throw new Busy();if(tries<2){tell('連線中斷，稍後自動重試');await sleep(8000*SPEED,sig);continue}throw new Fatal('連不上 Google 的服務。請檢查網路後按「繼續」，已完成的部分都還在。')}
   finally{clearTimeout(to);sig.removeEventListener('abort',off)}
-  if(r.ok){
+  if(r.ok){addUse(model);
    const c=j.candidates?.[0],txt=(c?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
    if(c?.finishReason==='MAX_TOKENS')return{cut:true};
    if(!txt)return{blocked:j.promptFeedback?.blockReason||c?.finishReason||'沒有回應'};
@@ -218,12 +236,13 @@ async function gemini(model,parts,schema,sys,sig){
   const m=j.error?.message||'',det=j.error?.details||[];
   if(r.status===429){
    const ids=det.flatMap(d=>d.violations||[]).map(v=>(v.quotaId||'')+(v.quotaMetric||'')).join(' ');
+   if(paid()&&/FreeTier|free_tier/i.test(ids+m))throw new FreeKey();
    if(/limit: 0\b/.test(m))throw new DayQuota(model,true);
    if(/PerDay|per_day/i.test(ids+m))throw new DayQuota(model,false);
-   if(tries>=5)throw new DayQuota(model,false);
-   const w=parseFloat(det.find(d=>d.retryDelay)?.retryDelay)||30;say(`送得太快，等 ${Math.ceil(w)} 秒後自動繼續`);await sleep((w+2)*1000*SPEED,sig);continue}
-  if(r.status>=500){if(tries>=4)throw new Fatal('Google 的模型目前太忙。請過幾分鐘按「繼續」，或換一個模型。');const w=[8,20,40,60][tries];say(`模型忙線中，${w} 秒後自動重試`);await sleep(w*1000*SPEED,sig);continue}
+   throw new Busy((parseFloat(det.find(d=>d.retryDelay)?.retryDelay)||30)+2,true)}
+  if(r.status>=500||r.status===408){if(tries<1){await sleep(3000*SPEED,sig);continue}throw new Busy()}
   if(r.status===400&&/API key/i.test(m)||r.status===401||r.status===403)throw new Fatal('金鑰無法使用。請回到第一步重新貼上，並按「測試金鑰」。');
+  if(r.status===404&&S.set.relay&&model!==S.set.ocrModel&&model!==S.set.gradeModel)throw new DayQuota(model,true);
   if(r.status===404)throw new Fatal(`找不到模型 ${model}，可能已經下架。請按「測試金鑰」更新清單後，換一個模型。`);
   if(r.status===400&&/resolution/i.test(m)&&!noUltra.has(model)){noUltra.add(model);continue}
   throw new Fatal('Google 回報錯誤：'+m.slice(0,200))
@@ -255,23 +274,27 @@ let adding=0;
 async function addFiles(files){
  files=[...files].sort((a,b)=>a.name.localeCompare(b.name,'zh-TW',{numeric:true}));
  if(!files.length||adding||run)return;
- const T=files.filter(isText);
- if(T.length){let all='';for(const f of T)try{all+='\n'+await readText(f)}catch{notice={err:1,t:`讀不到「${f.name}」。請確認是 .docx 或 .txt 檔。`};return render()}
-  needDl=false;await importText(all,T[0].name);files=files.filter(f=>!isText(f));if(!files.length)return}
+ const docs=[],bad=[];let dup=0;needDl=false;
  if(S.demo)await wipe(false);
- const seen=new Set(S.pages.map(p=>p.src)),bad=[];let dup=0;
- for(const f of files){adding++;say(`讀取照片 ${adding} / ${files.length}`,adding/files.length);
+ const seen=new Set(S.pages.map(p=>p.src));
+ for(const f of files){adding++;say(`讀取檔案 ${adding} / ${files.length}`,adding/files.length);
   const src=f.name+'|'+f.size+'|'+f.lastModified;if(seen.has(src)){dup++;continue}
   const n0=S.pages.length;
   try{
-   if(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name)){
-    const lib=await loadPdf(),d=await lib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;
-    for(let i=1;i<=d.numPages;i++){const pg=await d.getPage(i),v1=pg.getViewport({scale:1}),v=pg.getViewport({scale:MAXSIDE/Math.max(v1.width,v1.height)}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;await pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise;await addPage(`${f.name} 第${i}頁`,await toJpeg(c,c.width,c.height));c.width=0}
+   if(isText(f))docs.push({raw:await readText(f),name:f.name});
+   else if(/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name)){
+    const lib=await loadPdf(),d=await lib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise,typed=await pdfText(d,lib);
+    if(typed)docs.push({raw:typed,name:f.name});
+    else for(let i=1;i<=d.numPages;i++){const pg=await d.getPage(i),v1=pg.getViewport({scale:1}),v=pg.getViewport({scale:MAXSIDE/Math.max(v1.width,v1.height)}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;await pg.render({canvasContext:c.getContext('2d'),viewport:v}).promise;await addPage(`${f.name} 第${i}頁`,await toJpeg(c,c.width,c.height));c.width=0}
     d.destroy()
    }else{const b=await createImageBitmap(f);await addPage(f.name,await toJpeg(b,b.width,b.height));b.close()}
    for(const p of S.pages.slice(n0))p.src=src
   }catch{bad.push(f.name)}}
- adding=0;notice=bad.length?{err:1,t:`有 ${bad.length} 個檔案讀不到：${bad.slice(0,4).join('、')}${bad.length>4?'…':''}。iPhone 的 HEIC 照片請先轉成 JPG，或到「設定 › 相機 › 格式」改選「最相容」。讀取 PDF 時需要連上網路。`}:dup?{t:`有 ${dup} 個檔案先前已經加入，這次略過。`}:null;
+ adding=0;notice=null;const pics=S.pages.some(p=>!p.ocr);
+ if(docs.length)await importDocs(docs);
+ const more=[bad.length&&`有 ${bad.length} 個檔案讀不到：${bad.slice(0,4).join('、')}${bad.length>4?'…':''}。iPhone 的 HEIC 照片請先轉成 JPG，或到「設定 › 相機 › 格式」改選「最相容」。讀取 PDF 時需要連上網路。`,dup&&`有 ${dup} 個檔案先前已經加入，這次略過。`].filter(Boolean).join('');
+ if(more)notice={err:bad.length||notice?.err,t:(notice?notice.t:'')+more};
+ if(pics&&docs.length)S.view=1;
  say('');save();render()}
 async function b64(p){
  let blob=await getImg(p.id);if(!blob)throw new Fatal(`照片「${p.name}」已不在瀏覽器裡，請刪除後重新上傳。`);
@@ -301,7 +324,7 @@ async function ocrBatch(ps,sig,depth=0){
  const r=await relay('ocr',parts,OCR_SCHEMA,OCR_SYS,sig);
  const left=[];
  ps.forEach((p,i)=>{const o=r.data?.pages?.find(x=>x.photo===i+1);
-  if(o){p.ocr={seat:String(o.seat||'').replace(/\D/g,''),name:String(o.name||'').replace(/\s/g,''),title:String(o.title||'').trim(),no:o.page_no||0,first:!!o.is_first_page,cont:!!o.continues_paragraph,text:(o.paragraphs||[]).map(t=>String(t).replace(/\s+/g,'')).filter(Boolean).join('\n'),doubts:(o.doubts||[]).filter(d=>d.text).slice(0,20),problem:o.problem||''};delete p.err}
+  if(o){p.ocr={seat:String(o.seat||'').replace(/\D/g,''),name:String(o.name||'').replace(/\s/g,''),title:String(o.title||'').trim(),no:o.page_no||0,first:!!o.is_first_page,cont:!!o.continues_paragraph,text:(o.paragraphs||[]).map(t=>String(t).replace(/\s+/g,'')).filter(Boolean).join('\n'),doubts:(o.doubts||[]).filter(d=>d.text).slice(0,20),problem:o.problem||'',model:r.model};delete p.err}
   else left.push(p)});
  save();
  if(!left.length)return;
@@ -338,7 +361,7 @@ function group(){
   }else if(o.first||!prev){s=newStu();f.push(o.first?'這一頁看不到姓名和座號':'第一張照片看起來不是作文開頭')}
   else s=prev;
   if(o.problem&&o.text)f.push('照片品質：'+o.problem);else if(p.err)f.push(o.problem);
-  p.sid=s.id;s.pages.push(p.id);for(const t of f)if(!s.flags.includes(t))s.flags.push(t);touched.add(s);prev=s}
+  if(p.warn)f.push(p.warn);p.sid=s.id;s.pages.push(p.id);for(const t of f)if(!s.flags.includes(t))s.flags.push(t);touched.add(s);prev=s}
  const ix=new Map(S.pages.map((p,i)=>[p.id,i]));
  for(const s of touched){s.pages.sort((a,b)=>{const x=pg(a).ocr,y=pg(b).ocr;return(y.first-x.first)||(x.no&&y.no?x.no-y.no:0)||ix.get(a)-ix.get(b)});if(!textOf(s)&&!s.flags.length)s.flags.push('沒有讀到作文內容')}
  S.students.sort((a,b)=>(+a.seat||1e6)-(+b.seat||1e6));save()}
@@ -397,10 +420,12 @@ async function gradeBatch(ss,sig,depth=0){
  for(const s of left)await gradeBatch([s],sig,1)}
 
 /* ========== 流程控制 ========== */
-let dockMsg='',dockP=null;
+let dockMsg='',dockP=null,dockSub='';
+function tell(t){dockSub=t;drawDock()}
 function say(t,p){dockMsg=t;if(p!==undefined)dockP=p;drawDock()}
 async function pool(items,size,n,fn,tick){const q=[];for(let i=0;i<items.length;i+=size)q.push(items.slice(i,i+size));const total=q.length;let done=0,err=null;tick(0,total);
  await Promise.all(Array.from({length:Math.min(n,q.length)},async()=>{while(q.length&&!err){const b=q.shift();try{await fn(b);tick(++done,total)}catch(e){err||=e}}}));if(err)throw err}
+const lt=()=>{const p=S.pages.filter(x=>isLite(x.ocr?.model||'')).length,s=S.students.filter(x=>isLite(x.result?.model||'')).length;return p||s?`主要模型塞車或額度用完，有 ${[p&&p+' 頁辨識',s&&s+' 份評語'].filter(Boolean).join('、')}改用較精簡的 Flash-Lite，請多核對。`:''};
 async function start(only){
  if(run)return;
  if(!KEY){notice={err:1,t:'請先貼上 Gemini 金鑰。'};S.view=1;return render()}
@@ -410,7 +435,7 @@ async function start(only){
   render();
   if(!only){
    const pl=plan(),todo=S.pages.filter(p=>!p.ocr);
-   if(todo.length){await pool(todo,pl.ob,n,b=>ocrBatch(b,sig),(d,t)=>say(`辨識手寫文字，完成 ${d} / ${t} 批（共 ${todo.length} 頁）`,d/t));}
+   if(todo.length){await pool(todo,pl.ob,n,b=>ocrBatch(b,sig),(d,t)=>say(`辨識照片裡的文字，完成 ${d} / ${t} 批（共 ${todo.length} 頁）`,d/t));}
    const before=S.students.length;group();
    const fl=S.students.some(s=>s.flags.length&&!s.result);
    if(todo.length&&S.set.pause&&fl){S.view=2;notice={t:`辨識完成，共 ${S.students.length} 位學生。標黃線的作品需要您看一下，確認後按「開始批改」。`};return}
@@ -419,15 +444,16 @@ async function start(only){
   if(ss.length){await pool(ss,only?1:pl2.gb,n,b=>gradeBatch(b,sig),(d,t)=>say(`批改作文，完成 ${d} / ${t} 批（共 ${ss.length} 位）`,d/t));}
   if(!only){S.view=3;S.cur='all'}
   const bad=S.students.filter(s=>s.err).length;const ms=new Set(S.students.map(s=>s.result?.model).filter(Boolean));
-  notice=bad?{err:1,t:`有 ${bad} 位沒有批改成功，請在名單點選後重新批改。`}:!only&&ms.size>1?{t:`這次的評語由 ${[...ms].join('、')} 接力完成，給分鬆緊可能略有不同，請看一下全班總覽。`}:null;
+  notice=bad?{err:1,t:`有 ${bad} 位沒有批改成功，請在名單點選後重新批改。`}:!only&&(ms.size>1||lt())?{t:(ms.size>1?`這次的評語由 ${[...ms].join('、')} 接力完成，給分鬆緊可能略有不同，請看一下全班總覽。`:'')+lt()}:null;
  }catch(e){
   group();
   if(e instanceof Stop)notice={t:'已停止。做完的部分都留著，隨時可以繼續。'};
+  else if(e instanceof FreeKey){S.view=1;S.set.tier='free';notice={err:1,t:'這組金鑰還是免費額度，已幫您把帳戶類型改回「免費額度」。Google AI Pro 訂閱不包含 API 付費，免費額度的內容 Google 可能用來改進產品，請確認學生姓名已遮住，再按「繼續」。'}}
   else if(e instanceof DayQuota){const other=MODELS.find(m=>isLite(m)),k=e.role+'Model';
-   notice={err:1,t:e.none?`${e.model} 不在您的免費額度內，請換一個模型。`:`可用模型今天的免費額度都用完了。做完的部分都已存好，${resetAt()}額度重置後，打開同一個網頁按「繼續」就能接著做。`,sw:other&&!isLite(e.model)?{k,m:other}:null}}
+   notice={err:1,t:e.none?`${e.model} 不在您的免費額度內，請換一個模型。`:`可用模型今天的免費額度都用完了。做完的部分都已存好，${resetAt()}額度重置後，打開同一個網頁按「繼續」就能接著做。`,sw:other&&!S.set.relay&&!isDead(other)&&!isLite(e.model)?{k,m:other}:null}}
   else if(e instanceof Fatal)notice={err:1,t:e.message};
   else{console.error(e);notice={err:1,t:'程式發生錯誤：'+(e.message||e)}}
- }finally{run=null;say('',null);await saveNow();render()}}
+ }finally{run=null;dockSub='';say('',null);await saveNow();render()}}
 async function wipe(rend=true){if(db){await dbDo('img','readwrite',o=>o.clear());await dbDo('kv','readwrite',o=>o.clear())}for(const u of URLS.values())URL.revokeObjectURL(u);URLS.clear();MEM.clear();S={...S,view:1,pages:[],students:[],cur:'all',demo:false};if(rend){notice=null;save();render()}}
 
 /* ========== 文字稿：Google 文件、Word、純文字（切分在本機完成，不用 AI 額度） ========== */
@@ -464,20 +490,54 @@ function splitText(raw){
  for(const b of B)if(b.body.length>1&&isTitle(b.body[0])&&(!b.title||cleanT(b.body[0])===b.title))b.title=cleanT(b.body.shift());
  return{B:B.filter(b=>b.body.length),empty:B.filter(b=>!b.body.length&&!B.some(c=>c!==b&&c.body.length&&(b.name&&c.name===b.name||b.seat&&+c.seat===+b.seat)))}}
 const tidy=l=>l.replace(/([\p{Script=Han}\u3000-\u303f\uff00-\uffef])[ \t　]+(?=[\p{Script=Han}\u3000-\u303f\uff00-\uffef])/gu,'$1');
-async function importText(raw,src){
+const importText=(raw,src)=>importDocs([{raw,name:src,strict:true}]);
+/* 一個檔案可以是全班，也可以是一位學生；找不到抬頭時，看檔名有沒有座號姓名 */
+async function importDocs(docs){
  if(run)return false;
- if(!raw.trim()){notice={err:1,t:'沒有讀到文字。'};render();return false}
- const{B,empty}=splitText(raw);
- if(!B.length){notice={err:1,t:'找不到每位學生的開頭。請先在「全班名單」貼上座號和姓名，再切分一次；或在文字稿每篇開頭加上「1號 王小明」這樣的一行。'};render();return false}
+ const all=[],empty=[],long=[];
+ for(const{raw,name,strict}of docs){if(!raw.trim())continue;const r=splitText(raw);
+  if(r.B.length){all.push(...r.B.map(b=>({...b,src:name})));empty.push(...r.empty);if(r.B.length===1&&[...raw].length>1500)long.push(name);continue}
+  if(strict)continue;
+  const body=raw.split(/\r\n|[\r\n\v\f]/).map(l=>l.trim()).filter(Boolean),h=header(name.replace(/\.\w+$/,'').replace(/[_\-–—]+/g,' ').trim(),roster())||{seat:'',name:'',title:''};
+  let title=h.title;if(body.length>1&&isTitle(body[0]))title=cleanT(body.shift());
+  all.push({...h,title,body,src:name,warn:h.name||h.seat?'':'檔案裡找不到姓名，整份當成一位學生'})}
+ if(!all.length){notice={err:1,t:docs.some(d=>d.raw.trim())?'找不到每位學生的開頭。請先在「全班名單」貼上座號和姓名，再切分一次；或在文字稿每篇開頭加上「1號 王小明」這樣的一行。':'沒有讀到文字。'};render();return false}
  if(S.demo)await wipe(false);
  let n=0,dup=0;
- for(const b of B){const text=b.body.map(tidy).join('\n');if(S.pages.some(p=>p.txt&&p.key===[+b.seat||'',b.name,text].join('|'))){dup++;continue}
-  S.pages.push({id:uid(),name:src,txt:true,key:[+b.seat||'',b.name,text].join('|'),masks:[],ocr:{seat:String(b.seat||''),name:b.name||'',title:b.title||'',no:0,first:true,cont:false,text,doubts:[],problem:''}});n++}
+ for(const b of all){const text=b.body.map(tidy).join('\n'),key=[+b.seat||'',b.name,text].join('|');if(S.pages.some(p=>p.txt&&p.key===key)){dup++;continue}
+  S.pages.push({id:uid(),name:b.src,txt:true,key,warn:b.warn||'',masks:[],ocr:{seat:String(b.seat||''),name:b.name||'',title:b.title||'',no:0,first:true,cont:false,text,doubts:[],problem:''}});n++}
  group();
  for(const s of S.students){const x=textOf(s),o=x&&S.students.find(k=>k!==s&&textOf(k)===x),f=o&&`內容和 ${label(o)} 完全相同`;if(f&&!s.flags.includes(f))s.flags.push(f)}
- S.view=2;
- notice={err:B.length===1&&[...raw].length>1500?1:0,t:(n?`從文字稿切分出 ${n} 位學生。請核對人數和開頭，沒問題就按「開始批改」。`:'')+(dup?`有 ${dup} 篇先前已經加入，這次略過。`:'')+(empty.length?`有 ${empty.length} 位只有姓名、沒有內容：${empty.map(b=>[b.seat,b.name].filter(Boolean).join(' ')).join('、')}。`:'')+(B.length===1&&[...raw].length>1500?'只找到一位學生，但文字很長。請先貼上全班名單，按「清除全部」後再切分一次。':'')};
+ S.view=2;const un=all.some(b=>b.warn);
+ notice={err:long.length||un?1:0,t:(n?`檔案裡是打字的內容，不用辨識，直接分成 ${n} 位學生。請核對人數和開頭，沒問題就按「開始批改」。`:'')+(un?'有的檔案找不到學生姓名。如果裡面是很多位學生的作文，請按「清除全部」，先貼上全班名單，再加入一次。':'')+(dup?`有 ${dup} 篇先前已經加入，這次略過。`:'')+(empty.length?`有 ${empty.length} 位只有姓名、沒有內容：${empty.map(b=>[b.seat,b.name].filter(Boolean).join(' ')).join('、')}。`:'')+(long.length?`「${long[0]}」只找到一位學生，但文字很長。請先貼上全班名單，按「清除全部」後再加入一次。`:'')};
  save();render();scrollTo(0,0);return true}
+/* 讀 PDF 裡的文字。有整頁影像（掃描檔）或直排文字時回傳 null，改走照片辨識 */
+async function pdfText(d,lib){
+ const O=lib.OPS,pages=[];let total=0;
+ for(let i=1;i<=d.numPages;i++){const pg=await d.getPage(i),v=pg.getViewport({scale:1}),area=v.width*v.height,ops=await pg.getOperatorList();
+  let m=[1,0,0,1,0,0],st=[],hidden=0;
+  for(let k=0;k<ops.fnArray.length;k++){const f=ops.fnArray[k],g=ops.argsArray[k];
+   if(f===O.save)st.push(m);else if(f===O.restore)m=st.pop()||m;else if(f===O.transform||f===O.paintFormXObjectBegin&&g?.[0]){const n=f===O.transform?g:g[0];if(f!==O.transform)st.push(m);m=[m[0]*n[0]+m[2]*n[1],m[1]*n[0]+m[3]*n[1],m[0]*n[2]+m[2]*n[3],m[1]*n[2]+m[3]*n[3],m[0]*n[4]+m[2]*n[5]+m[4],m[1]*n[4]+m[3]*n[5]+m[5]]}
+   else if(f===O.paintFormXObjectEnd)m=st.pop()||m;
+   else if(f===O.setTextRenderingMode&&g[0]===3)hidden=1;
+   else if((f===O.paintImageXObject||f===O.paintInlineImageXObject||f===O.paintImageMaskXObject||f===O.paintJpegXObject)&&Math.abs(m[0]*m[3]-m[1]*m[2])>area*.45)return null}
+  if(hidden)return null;
+  const tc=await pg.getTextContent(),it=tc.items.filter(x=>x.str&&x.str.trim()).map(x=>({s:x.str,x:x.transform[4],y:x.transform[5],h:Math.hypot(x.transform[2],x.transform[3])||x.height||10,w:x.width,rot:Math.abs(x.transform[1])>Math.abs(x.transform[0]),v:tc.styles[x.fontName]?.vertical}));
+  if(it.filter(x=>x.rot||x.v).length>it.length*.3)return null;
+  let up=0;for(let k=1;k<it.length;k++)if([...it[k].s].length===1&&Math.abs(it[k].x-it[k-1].x)<it[k].h*.3&&Math.abs(it[k].y-it[k-1].y)>it[k].h*.6)up++;
+  if(it.length>20&&up>it.length*.5)return null;
+  const L=[];for(const x of it){const l=L.find(l=>Math.abs(l.y-x.y)<Math.min(l.h,x.h)*.5);l?(l.i.push(x),l.h=Math.max(l.h,x.h)):L.push({y:x.y,h:x.h,i:[x]})}
+  L.sort((p,q)=>q.y-p.y);
+  for(const l of L){l.i.sort((p,q)=>p.x-q.x);let e=null;l.t='';for(const x of l.i){if(e!==null&&x.x-e>x.h*.3)l.t+=' ';l.t+=x.s;e=x.x+x.w}l.x=l.i[0].x+(l.t.match(/^[\s　]+/)?.[0].length||0)*l.h;l.r=e;l.t=l.t.trim()}
+  const P=L.filter(l=>!(l.y<v.height*.09||l.y>v.height*.93)||!/^[-–—\s]*(?:第\s*)?\d{1,3}(?:\s*頁)?(?:\s*[\/／]\s*\d{1,3})?[-–—\s]*$/.test(l.t));
+  total+=P.reduce((s,l)=>s+[...l.t].length,0);pages.push(P)}
+ const all=pages.flat();if(total<20||/[\ufffd\ue000-\uf8ff]/.test(all.map(l=>l.t).join('').slice(0,400)))return null;
+ /* 把自動換行接回同一段：上一行寫滿、這一行沒有縮排，就是同一段 */
+ const R=Math.max(...all.map(l=>l.r)),xs=all.map(l=>Math.round(l.x)),cnt={};xs.forEach(x=>cnt[x]=(cnt[x]||0)+1);const X=+Object.entries(cnt).sort((p,q)=>q[1]-p[1])[0][0];
+ const min=Math.min(X,...Object.keys(cnt).filter(k=>cnt[k]>=Math.max(2,all.length*.1)).map(Number));
+ let out='',p=null;
+ for(const l of all){const join=p&&p.r>R-l.h*2.2&&l.x<min+l.h*1.2&&Math.abs(p.h-l.h)<l.h*.2;out+=(p?(join?(/[A-Za-z0-9,.]$/.test(p.t)&&/^[A-Za-z0-9]/.test(l.t)?' ':''):'\n'):'')+l.t;p=l}
+ return out}
 /* 讀 .docx：解開壓縮檔，逐段取出文字 */
 async function docxText(buf){
  const v=new DataView(buf),u=new Uint8Array(buf);let e=u.length-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('zip');
@@ -517,12 +577,12 @@ const maskH=p=>p.masks.map(m=>`<i class="mask" style="left:${m[0]*100}%;top:${m[
 const noticeH=()=>notice?`<div class="note${notice.err?' err':''}" role="alert">${esc(notice.t)}${notice.sw?` <button data-act="switch">改用 ${esc(notice.sw.m)} 繼續（較快，但品質較低）</button>`:''}</div>`:'';
 function startLabel(){const p=plan();if(S.pages.some(x=>x.ocr)&&(p.P||p.G))return p.P?'繼續':'開始批改';return p.P?'開始批改全班':'都批改好了'}
 function quotaH(){const p=plan();if(!p.P&&!p.G)return'';
- const L=[['辨識','ocr',p.oc],['評語','grade',p.gc]].filter(x=>x[2]),left=r=>chain(r).reduce((t,m)=>t+leftOf(m),0);
- const all=new Set(L.flatMap(x=>chain(x[1]))),tot=[...all].reduce((t,m)=>t+leftOf(m),0),over=!paid()&&(L.some(x=>x[2]>left(x[1]))||L.reduce((t,x)=>t+x[2],0)>tot);
- return`<div class="soft" style="margin:0 0 12px">${L.map(([t,r,n])=>`${t}約需 ${n} 次`).join('，')}${paid()?'':`。今天估計還有 ${tot} 次免費額度`}</div>${over?'<div class="note">今天的免費額度可能不夠一次做完。用完時會自動存檔，額度重置後可以接著做。</div>':''}`}
+ const L=[['辨識','ocr',p.oc],['評語','grade',p.gc]].filter(x=>x[2]),main=r=>chain(r).filter(m=>!isLite(m)||m===S.set[r+'Model']),left=r=>main(r).reduce((t,m)=>t+leftOf(m),0);
+ const all=new Set(L.flatMap(x=>main(x[1]))),tot=[...all].reduce((t,m)=>t+leftOf(m),0),over=!paid()&&(L.some(x=>x[2]>left(x[1]))||L.reduce((t,x)=>t+x[2],0)>tot);
+ return`<div class="soft" style="margin:0 0 12px">${L.map(([t,r,n])=>`${t}約需 ${n} 次`).join('，')}${paid()?'':`。主要模型今天估計還有 ${tot} 次免費額度`}</div>${over?'<div class="note">主要模型今天的額度可能不夠一次做完。${S.set.relay?'不夠的部分會改用較精簡的 Flash-Lite；想用主要模型做完，可以分兩天。':'用完時會自動存檔，額度重置後可以接著做。'}</div>':''}`}
 function v1(){const s=S.set,n=S.pages.length;
  return`<div class="cols"><div>${noticeH()}
- <label class="drop" id="drop"><input type="file" id="files" multiple accept="image/*,.pdf,application/pdf,.docx,.txt"><b>選擇或拖曳全班的作文照片</b><span class="soft">JPG、PNG 或掃描的 PDF，可以一次全選</span></label>
+ <label class="drop" id="drop"><input type="file" id="files" multiple accept="image/*,.pdf,application/pdf,.docx,.txt"><b>選擇或拖曳全班的作文照片或檔案</b><span class="soft">JPG、PNG、PDF、Word 都可以一次全選。打字的檔案會直接讀文字，不用辨識</span></label>
  ${n&&!S.demo?`<div class="sheet" style="margin-top:16px">${quotaH()}<button class="primary big" data-act="start"${run||!(plan().P||plan().G)?' disabled':''}>${startLabel()}</button></div>`:''}
  ${n?`<div class="row" style="margin-top:16px"><h2 style="margin:0 auto 0 0">${n} 頁${S.demo?'（範例）':''}</h2><button data-act="wipe" class="danger">清除全部，換下一班</button></div><p class="soft">照片依檔名排列。點照片可以旋轉、調整順序或遮住姓名。</p><div class="thumbs">${S.pages.map(thumb).join('')}</div>`
  :`<div class="sheet" style="margin-top:16px"><h2>拍照方式</h2><p>一位學生的作文連續拍完，再拍下一位。第一頁要拍到姓名或座號，後面的頁面沒寫名字也會自動接上。</p><p>一張照片拍一頁，稿紙拍正、光線均勻，字跡越清楚，辨識越準。</p><button data-act="demo">先看範例成果</button></div>`}
@@ -534,8 +594,8 @@ function v1(){const s=S.set,n=S.pages.length;
  ${keyMsg?`<p class="soft" role="status">${esc(keyMsg)}</p>`:''}
  <label class="check"><input type="checkbox" data-set="remember"${s.remember?' checked':''}><span>在這台電腦記住金鑰（公用電腦請取消）</span></label>
  ${fld('帳戶類型',sel('tier',OPT.tier))}
- ${s.tier==='free'?'<div class="note">免費額度的內容，Google 可能用來改進產品，也可能有人工審閱，條款要求不要傳送個人資料。請先點照片遮住姓名，只留座號；或改用付費帳戶，內容不會用於改進產品。</div>':''}
- <details><summary>模型設定</summary><div style="margin-top:10px">${fld('辨識手寫字',sel('ocrModel',mo(s.ocrModel)))}${fld('撰寫評語',sel('gradeModel',mo(s.gradeModel)))}<label class="check"><input type="checkbox" data-set="relay"${s.relay?' checked':''}><span>額度用完時，自動換其他模型接著做</span></label><p class="soft">每個模型的免費額度分開計算。實際額度請看 <a href="https://aistudio.google.com/rate-limit" target="_blank" rel="noopener">AI Studio</a>。</p></div></details></div>
+ ${s.tier==='paid'?'<div class="note">在 AI Studio 的金鑰清單標示 Paid，才算已綁定付款。Google AI Pro 訂閱和 API 是分開計費的，只有訂閱請選「免費額度」。</div>':''}${s.tier==='free'?'<div class="note">免費額度的內容，Google 可能用來改進產品，也可能有人工審閱，條款要求不要傳送個人資料。請先點照片遮住姓名，只留座號；或改用已綁定付款的金鑰，內容不會用於改進產品。</div>':''}
+ <details><summary>模型設定</summary><div style="margin-top:10px">${fld('辨識手寫字',sel('ocrModel',mo(s.ocrModel)))}${fld('撰寫評語',sel('gradeModel',mo(s.gradeModel)))}<label class="check"><input type="checkbox" data-set="relay"${s.relay?' checked':''}><span>模型忙線或額度用完時，自動換其他模型</span></label><p class="soft">每個模型的免費額度分開計算。實際額度請看 <a href="https://aistudio.google.com/rate-limit" target="_blank" rel="noopener">AI Studio</a>。</p></div></details></div>
  <div class="sheet"><h2>這次的作業</h2>
  ${fld('作文題目',`<input data-set="topic" value="${esc(s.topic)}" placeholder="留空會從稿紙上讀取">`)}
  ${fld('題目說明或引導文字',`<textarea data-set="prompt" rows="2">${esc(s.prompt)}</textarea>`)}
@@ -602,7 +662,7 @@ function render(){
  const m=$('#main'),open=[...m.querySelectorAll('details')].map(d=>d.open);m.innerHTML=[v1,v2,v3][S.view-1]();m.querySelectorAll('details').forEach((d,i)=>d.open=!!open[i]);drawDock();
  if(notice!==lastNotice){lastNotice=notice;if(notice)$('#main .note[role=alert]')?.scrollIntoView({block:'center'})}}
 function drawDock(){const d=$('#dock');d.hidden=!(run||adding);if(d.hidden)return;
- d.innerHTML=`<div class="bar"><span class="msg">${esc(dockMsg||'準備中')}</span>${dockP==null?'':`<progress max="1" value="${dockP}"></progress>`}${run?'<button data-act="stop">停止</button>':''}</div>`}
+ d.innerHTML=`<div class="bar"><span class="msg">${esc(dockMsg||'準備中')}${dockSub&&run?`<br><small>${esc(dockSub)}</small>`:''}</span>${dockP==null?'':`<progress max="1" value="${dockP}"></progress>`}${run?'<button data-act="stop">停止</button>':''}</div>`}
 
 /* ---------- 照片與文字對照視窗 ---------- */
 let V=null;
@@ -649,7 +709,7 @@ const ACT={
  ordp:d=>{const a=S.pages,i=a.findIndex(p=>p.id===V.id),j=i+ +d.d;[a[i],a[j]]=[a[j],a[i]];save();drawV()},
  delp:async()=>{const p=pg(V.id);if(!confirm('要刪除這一頁嗎？'))return;const s=stu(p.sid);if(s)s.pages=s.pages.filter(x=>x!==p.id);S.pages=S.pages.filter(x=>x!==p);dropEmpty();await dbDo('img','readwrite',o=>o.delete(p.id));MEM.delete(p.id);save();$('#dlg').close()},
  reocr:async()=>{if(!KEY){alert('請先在第一步貼上 Gemini 金鑰。');return}const p=pg(V.id),id=p.id,keep=p.ocr;$('#dlg').close();run=new AbortController();say('重新辨識這一頁',null);render();
-  try{await ocrBatch([p],run.signal,1);notice={t:'這一頁已重新辨識。'}}catch(e){p.ocr=keep;notice={err:1,t:e instanceof DayQuota?`${e.model} 今天的免費額度用完了。`:e instanceof Stop?'已停止。':e.message}}finally{run=null;save();render();if(pg(id))view(id)}}
+  try{await ocrBatch([p],run.signal,1);notice={t:'這一頁已重新辨識。'}}catch(e){p.ocr=keep;if(e instanceof FreeKey){S.set.tier='free'}notice={err:1,t:e instanceof FreeKey?'這組金鑰還是免費額度，已改回免費設定，請再試一次。':e instanceof DayQuota?`${e.model} 今天的免費額度用完了。`:e instanceof Stop?'已停止。':e.message}}finally{run=null;dockSub='';save();render();if(pg(id))view(id)}}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled)ACT[b.dataset.act](b.dataset,b)});
 $('#dlg').addEventListener('close',()=>{V=null;render()});
