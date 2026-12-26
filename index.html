@@ -106,7 +106,13 @@ dialog::backdrop{background:#0b2016b8}
 .ph.draw{cursor:crosshair;touch-action:none}
 .side{padding:16px 18px;overflow:auto;display:flex;flex-direction:column;gap:11px}
 .side textarea{flex:1;min-height:220px;font:20px/1.8 var(--kai)}
-.steps{margin:0 0 14px;padding-left:26px}.steps li{padding:0 0 18px 6px}.steps li>*{margin-right:10px}.steps b{display:block;margin-bottom:8px}.steps textarea{margin-top:10px}
+.how{margin:0 0 12px;padding-left:22px}.how li{margin-bottom:3px}
+.board{background:var(--paper);border:1px solid var(--line)}.grow{display:grid;grid-template-columns:64px minmax(170px,1fr) minmax(250px,1.25fr) minmax(220px,1.15fr) 104px;gap:16px;padding:14px 16px;border-top:1px solid var(--line);align-items:start}.grow:first-child{border-top:0}
+.ghead{font-size:14px;font-weight:700;color:var(--soft);padding-block:8px}.gno{color:#fff;text-align:center;border-radius:4px;padding:5px 0;line-height:1.15}.gno b{font-size:26px;display:block}.gno span{font-size:13px}
+.mini{display:flex;flex-wrap:wrap;gap:3px;margin-top:6px}.mini img{width:34px;height:44px;object-fit:cover;border:1px solid var(--line)}
+.gsend>button{width:100%;line-height:1.4}.gsend .small{gap:2px 14px;margin:7px 0 4px}.gsend .small button{font-size:14px}.gsend .soft{overflow-wrap:anywhere}.gsend textarea{margin-top:6px;font-size:13px}.gback button{margin-bottom:7px}.gback .note{margin:7px 0 0}
+.gst{font-size:14px;font-weight:700;color:var(--soft)}.gst.go{color:var(--amber)}.gst.ok{color:var(--green)}.grow.done{background:#f1f7f3}.grow.done .mini{display:none}.gdone{color:var(--green)}
+@media(max-width:900px){.grow{grid-template-columns:56px 1fr;gap:10px 12px}.ghead{display:none}.gsend,.gback,.gst{grid-column:1/-1}}
 #dock{position:fixed;inset:auto 0 0 0;background:var(--ink);color:#fff;z-index:5}
 #dock .bar{padding-block:11px}
 #dock .msg{flex:1;min-width:200px}
@@ -166,7 +172,7 @@ const OPT={
  greet:[['dear','親愛的〇〇同學：'],['name','〇〇：'],['none','不加稱呼']],
  tier:[['free','免費額度'],['paid','已綁定付款（Paid）']]
 };
-const DEF={lang:'zh',fbl:'zh',via:'api',svc:'gemini',tier:'free',remember:true,ocrModel:'gemini-3.8-flash',gradeModel:'gemini-4-hydrogen',topic:'',prompt:'',focus:'',roster:'',age:'auto',style:OPT.style[0][0],score:'range',min:60,max:99,genre:'auto',length:'full',greet:'dear',pause:true,relay:true,reread:'auto',bri:100,con:100,enh:true};
+const DEF={lang:'zh',fbl:'zh',via:'api',svc:'gemini',autoclip:true,tier:'free',remember:true,ocrModel:'gemini-3.8-flash',gradeModel:'gemini-4-hydrogen',topic:'',prompt:'',focus:'',roster:'',age:'auto',style:OPT.style[0][0],score:'range',min:60,max:99,genre:'auto',length:'full',greet:'dear',pause:true,relay:true,reread:'auto',bri:100,con:100,enh:true};
 let S={v:1,view:1,set:{...DEF},pages:[],students:[],cur:'all',demo:false};
 let KEY='',MODELS=[DEF.ocrModel,DEF.gradeModel,'gemini-3.6-flash',...LITE],keyMsg='',notice=null,run=null;
 const URLS=new Map();
@@ -531,7 +537,7 @@ async function pool(items,size,n,fn,tick){const q=[];for(let i=0;i<items.length;
 const lt=()=>{const p=S.pages.filter(x=>x.ocr&&liteOcr(x.ocr)).length,s=S.students.filter(x=>isLite(x.result?.model||'')).length;return p||s?`主要模型塞車或額度用完，有 ${[p&&p+' 頁辨識',s&&s+' 份評語'].filter(Boolean).join('、')}改用較精簡的 Flash-Lite，請多核對。`:''};
 async function start(only){
  if(run)return;
- if(S.set.via==='web'){if(S.set.score==='range'&&!(+S.set.min<+S.set.max)){notice={err:1,t:'百分制的最低分要小於最高分。'};S.view=1;return render()}notice=null;if(S.demo)return;S.view=4;save();return webPrep(only&&{k:'grade',items:only})}
+ if(S.set.via==='web'){if(S.set.score==='range'&&!(+S.set.min<+S.set.max)){notice={err:1,t:'百分制的最低分要小於最高分。'};S.view=1;return render()}notice=null;if(S.demo)return;S.view=4;save();return webBoard(only&&{k:'grade',items:only})}
  if(!KEY){notice={err:1,t:'請先貼上 Gemini 金鑰，或把批改方式改成「用 Gemini 或 ChatGPT 網頁版」。'};S.view=1;return render()}
  if(S.set.score==='range'&&!(+S.set.min<+S.set.max)){notice={err:1,t:'百分制的最低分要小於最高分。'};S.view=1;return render()}
  notice=null;run=new AbortController();const sig=run.signal;let goGrade=!!only;const n=paid()?4:2;
@@ -560,7 +566,7 @@ async function start(only){
   else if(e instanceof Fatal)notice={err:1,t:e.message};
   else{console.error(e);notice={err:1,t:'程式發生錯誤：'+(e.message||e)}}
  }finally{run=null;dockSub='';say('',null);await saveNow();render();if(V)drawV()}}
-async function wipe(rend=true){if(db){await dbDo('img','readwrite',o=>o.clear());await dbDo('kv','readwrite',o=>o.clear())}for(const u of URLS.values())URL.revokeObjectURL(u);URLS.clear();MEM.clear();for(const k of[...ENH.keys()])dropEnh(k);S={...S,view:1,pages:[],students:[],cur:'all',demo:false};if(rend){notice=null;save();render()}}
+async function wipe(rend=true){if(db){await dbDo('img','readwrite',o=>o.clear());await dbDo('kv','readwrite',o=>o.clear())}for(const u of URLS.values())URL.revokeObjectURL(u);URLS.clear();MEM.clear();for(const k of[...ENH.keys()])dropEnh(k);S={...S,view:1,pages:[],students:[],cur:'all',demo:false,web:null};GF.clear();if(rend){notice=null;save();render()}}
 
 /* ========== 文字稿：Google 文件、Word、純文字（切分在本機完成，不用 AI 額度） ========== */
 const HAN='\\p{Script=Han}',SUR='陳林黃張李王吳劉蔡楊許鄭謝洪郭邱曾廖賴徐周葉蘇莊呂江何蕭羅高潘簡朱鍾彭游詹胡施沈余盧梁趙顏柯翁魏孫戴范方宋鄧杜傅侯曹薛丁卓馬阮董唐温溫藍石蔣田康鄒白涂尤巫歐韓龔嚴袁黎程倪夏童邵柳錢陸連汪姚馮湯姜紀古伍鄔向官金俞錡管辛商溥湛利';
@@ -677,7 +683,11 @@ function textH(){return`<div class="sheet" style="margin-top:16px"><h2>已經有
 
 /* ========== 網頁版模式：不用金鑰，由老師在 Gemini 或 ChatGPT 網頁上貼上、送出、複製回來 ========== */
 const SVC={gemini:{n:'Gemini',u:'https://gemini.google.com/app'},chatgpt:{n:'ChatGPT',u:'https://chatgpt.com/'}};
-let W=null,wMsg=null,wDone=0; // W：目前這一輪
+/* S.web.gs 是所有分組，會存檔。每組：b 代碼（回覆裡會帶回來）、tag 印在照片上的暗號、ids 內容、sent 已送出、done 已收回
+   GF 是每組準備好的提示詞和檔案，只放在記憶體 */
+let wMsg=null,GF=new Map(),wPrep=0,lastClip='';
+const TAGC='ACEFHKLMNPRTUVWXY',tagOf=b=>{let n=5381;for(const c of b+'tag')n=(n*33+c.charCodeAt(0))>>>0;return[0,1,2].map(()=>{const c=TAGC[n%17];n=Math.floor(n/17);return c}).join('')};
+const GCOL=['#1c6b43','#1f5fa8','#a8431f','#7a3fa0','#8a6500','#0f7480','#b0265f','#4a5560'];
 const wSize=k=>k==='ocr'?(S.set.svc==='chatgpt'?5:10):S.set.length==='full'?5:8;
 const webTodo=()=>({P:S.pages.filter(p=>!p.ocr),G:S.students.filter(needGrade)});
 function webLeft(){const{P,G}=webTodo(),n=roster().length;const g=P.length?G.length+(n?Math.max(0,n-S.students.length):Math.ceil(P.length/2.5)):G.length;return Math.ceil(P.length/wSize('ocr'))+Math.ceil(g/wSize('grade'))}
@@ -686,7 +696,7 @@ const OCR_FMT=b=>`
 輸出格式
 只輸出一個 JSON 程式碼區塊，前後不要有任何說明。字串裡的雙引號一律改用「」，換行寫成 \\n。每張照片一筆，不可省略：
 \`\`\`json
-{"batch":"${b}","pages":[{"photo":1,"seat":"座號數字或空字串","name":"姓名或空字串","title":"題目或空字串","page_no":0,"is_poem":false,"side_note":"","is_first_page":true,"continues_paragraph":false,"line_count":2,"cells_per_line":14,"lines":[{"t":"＿＿第一行文字","new":true},{"t":"第二行文字","new":false}],"doubts":[{"text":"不確定的字詞","note":"原因"}],"problem":"照片問題或空字串"}]}
+{"batch":"${b}","pages":[{"tag":"標籤上的三個英文字母","photo":1,"seat":"座號數字或空字串","name":"姓名或空字串","title":"題目或空字串","page_no":0,"is_poem":false,"side_note":"","is_first_page":true,"continues_paragraph":false,"line_count":2,"cells_per_line":14,"lines":[{"t":"＿＿第一行文字","new":true},{"t":"第二行文字","new":false}],"doubts":[{"text":"不確定的字詞","note":"原因"}],"problem":"照片問題或空字串"}]}
 \`\`\`
 page_no 是紙上寫的頁碼，沒有就填 0。is_poem 表示這是詩，side_note 是寫在格子外給老師看的話。is_first_page 表示這頁是一篇作文的開頭。continues_paragraph 表示本頁第一段接續前一頁未完的段落。line_count 是正文的行數，lines 是稿紙上一行一筆，筆數要等於 line_count；new 表示這一行是新段落的開頭。lines 不含題目、班級、座號、姓名。`;
 function gradeFmt(b){const s=S.set,sc=s.score==='range'?`"score":${Math.round((+s.min+ +s.max)/2)},`:s.score==='six'?'"score":4,':s.score==='gsat'?'"score":14,':s.score==='grade'?'"score":"甲",':'';return`
@@ -697,22 +707,38 @@ function gradeFmt(b){const s=S.set,sc=s.score==='range'?`"score":${Math.round((+
 {"batch":"${b}","results":[{"code":"S1","genre":"文體","content":3,"structure":3,"wording":3,"mechanics":3,${sc}"highlights":[{"quote":"原文照抄","comment":"說明"}],"margin":[{"quote":"原文照抄","comment":"20 字內的眉批"}],"typos":[{"wrong":"錯字詞","right":"正確字詞",${EN()?'"why":"原因",':''}"context":"含錯字的原文片段"}],"punctuation":[{"quote":"原文照抄","suggestion":"建議"}],"advice":"成長建議","polish":[{"original":"原文照抄","improved":"改寫"}],"summary":"總評"}]}
 \`\`\`
 ${EN()?'content 是內容，structure 是組織，wording 是文法句構，mechanics 是字彙拼字，各填 1 到 5 的整數。':'content 是立意取材，structure 是結構組織，wording 是遣詞造句，mechanics 是錯別字格式與標點，各填 1 到 6 的整數。'}沒有錯字或標點問題時給空陣列。`}
-/* 準備一輪：force 可以指定重新辨識的頁或重新批改的學生 */
-async function webPrep(force){
- let k,items;if(force){({k,items}=force);items=items.slice(0,wSize(k))}else{const{P,G}=webTodo();k=P.length?'ocr':'grade';items=(P.length?P:G).slice(0,wSize(k))}
- if(!items.length){W=null;S.cur='all';S.view=3;save();render();return}
- const b=hash(k+items.map(x=>x.id).join()),w=W={k,b,ids:items.map(x=>x.id),n:items.length,ready:false,force:!!force};wMsg=null;render();
- if(k==='ocr'){
-  w.prompt=ocrSys()+`\n\n${S.set.svc==='chatgpt'?`我附上 ${items.length} 張照片，每張左上角都標了「照片 1」到「照片 ${items.length}」。`:`附件 PDF 共 ${items.length} 頁，每頁左上角都標了「照片 1」到「照片 ${items.length}」。`}請直接看影像逐頁謄錄，不要使用程式或文字擷取工具。標籤不是作文內容。`+OCR_FMT(b);
-  try{const im=[];for(let i=0;i<items.length;i++)im.push(await stamp(items[i],i+1));w.files=S.set.svc==='chatgpt'?im.map((x,i)=>[x.blob,`照片${i+1}_${b}.jpg`]):[[await makePdf(im),`作文照片_${b}.pdf`]]}
-  catch(e){wMsg={err:1,t:e.message};}
- }else{w.snap=items.map(s=>hash(textOf(s)));w.prompt=gradeSys()+gradeFmt(b)+'\n\n以下是作文\n\n'+gradeText(items)}
- if(W!==w)return;w.ready=!wMsg;render()}
+const gItems=g=>g.ids.map(id=>g.k==='ocr'?pg(id):stu(id));
+const wOpen=()=>(S.web?.gs||[]).filter(g=>!g.done);
+function addGroups(k,items,extra={}){const gs=S.web.gs,n=wSize(k);for(let i=0;i<items.length;i+=n){const it=items.slice(i,i+n),ids=it.map(x=>x.id),b=hash(k+ids.join());const old=gs.findIndex(g=>g.b===b);if(old>=0&&!gs[old].done)continue;if(old>=0)gs.splice(old,1);
+  gs.push({b,k,ids,tag:tagOf(b),no:Math.max(0,...gs.map(g=>g.no))+1,svc:S.set.svc,...extra});GF.delete(b)}}
+/* 建立或接續總表。force 是指定重新辨識的頁或重新批改的學生，會加在現有的表後面 */
+function webBoard(force){
+ S.web||={gs:[]};const{P,G}=webTodo();
+ /* 還沒送出的組，如果內容已經被刪除或換了服務，就重新分組 */
+ S.web.gs=S.web.gs.filter(g=>g.done||g.sent||g.force||g.svc===S.set.svc&&gItems(g).every(x=>x&&(g.k==='ocr'?!x.ocr:needGrade(x))));
+ S.web.gs=S.web.gs.filter(g=>g.done||gItems(g).some(Boolean));
+ if(force)addGroups(force.k,force.items,{force:1});
+ else{const has=k=>new Set(wOpen().filter(g=>g.k===k).flatMap(g=>g.ids));
+  if(P.length){const c=has('ocr');addGroups('ocr',P.filter(p=>!c.has(p.id)))}
+  else if(!wOpen().some(g=>g.k==='ocr')){if(!wOpen().length)S.web.gs=[];const c=has('grade');addGroups('grade',G.filter(s=>!c.has(s.id)))}}
+ if(!wOpen().length){S.web=null;S.view=3;S.cur='all';save();render();return}
+ wMsg=null;S.view=4;save();render();prepAll()}
+/* 依序準備每一組的提示詞和檔案 */
+async function prepAll(){const me=++wPrep;for(const g of wOpen()){if(me!==wPrep||S.view!==4)return;if(GF.get(g.b)?.ready)continue;await prep(g);if(me!==wPrep)return;if(S.view===4)drawRow(g)}}
+async function prep(g){
+ const it=gItems(g).filter(Boolean),f={};GF.set(g.b,f);
+ try{if(it.length<g.ids.length)throw new Error('這一組有照片或學生已經刪除，請按「移除這組」。');
+ if(g.k==='ocr'){const n=it.length,gpt=g.svc==='chatgpt';
+  f.prompt=`【第 ${g.no} 組】謄錄手寫作文，共 ${n} 張照片\n\n`+ocrSys()+`\n\n${gpt?`我附上 ${n} 張照片，每張`:`附件 PDF 共 ${n} 頁，每頁`}左上角都有標籤，寫著「第 ${g.no} 組」、「照片 1」到「照片 ${n}」，和三個英文字母的代碼。請直接看影像逐頁謄錄，不要使用程式或文字擷取工具。標籤不是作文內容，但請把標籤上的三個英文字母照抄到 tag。\n如果標籤寫的不是「第 ${g.no} 組」，表示附件放錯了，請不要謄錄，只回覆「附件放錯了」，並說明標籤上寫的是第幾組。`+OCR_FMT(g.b);
+  const im=[];for(let i=0;i<n;i++)im.push(await stamp(it[i],`第 ${g.no} 組　照片 ${i+1}　${g.tag}`));
+  f.files=gpt?im.map((x,i)=>[x.blob,`第${g.no}組_照片${i+1}_${g.b}.jpg`]):[[await makePdf(im),`第${g.no}組_${n}頁_${g.b}.pdf`]]}
+ else{if(!g.sent||!g.snap)g.snap=it.map(s=>hash(textOf(s)));f.prompt=`【第 ${g.no} 組】批改作文，共 ${it.length} 篇\n\n`+gradeSys()+gradeFmt(g.b)+'\n\n以下是作文\n\n'+gradeText(it)}
+ f.ready=true}catch(e){f.err=e.message}}
 /* 在照片上方加一條編號，遮住的姓名也一併塗黑 */
-async function stamp(p,n){const bl=await getImg(p.id);if(!bl)throw new Error(`照片「${p.name}」已不在瀏覽器裡，請刪除後重新加入。`);
+async function stamp(p,tx){const bl=await getImg(p.id);if(!bl)throw new Error(`照片「${p.name}」已不在瀏覽器裡，請刪除後重新加入。`);
  const b=await createImageBitmap(bl),h=Math.round(b.width*.05),c=document.createElement('canvas');c.width=b.width;c.height=b.height+h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(b,0,h);
  x.fillStyle='#000';for(const m of p.masks)x.fillRect(m[0]*b.width,h+m[1]*b.height,m[2]*b.width,m[3]*b.height);
- x.font=`bold ${Math.round(h*.7)}px sans-serif`;x.textBaseline='middle';x.fillText(`照片 ${n}`,h*.4,h/2);b.close();return toJpeg(c,c.width,c.height)}
+ x.font=`bold ${Math.round(h*.7)}px sans-serif`;x.textBaseline='middle';x.fillText(tx,h*.4,h/2);b.close();return toJpeg(c,c.width,c.height)}
 /* 把 JPEG 直接包成 PDF */
 async function makePdf(im){const E=new TextEncoder(),out=[],off=[];let len=0;const put=d=>{d=typeof d==='string'?E.encode(d):d;out.push(d);len+=d.length},ob=(n,f)=>{off[n]=len;put(`${n} 0 obj\n`);f();put('\nendobj\n')};
  put('%PDF-1.4\n');const N=im.length;ob(1,()=>put('<</Type/Catalog/Pages 2 0 R>>'));ob(2,()=>put(`<</Type/Pages/Count ${N}/Kids[${im.map((_,i)=>`${3+i*3} 0 R`).join(' ')}]>>`));
@@ -722,10 +748,14 @@ async function makePdf(im){const E=new TextEncoder(),out=[],off=[];let len=0;con
   ob(n+2,()=>put(`<</Length ${s.length}>>\nstream\n${s}\nendstream`))}
  const x=len,T=3+N*3;put(`xref\n0 ${T}\n0000000000 65535 f \n`);for(let i=1;i<T;i++)put(String(off[i]).padStart(10,'0')+' 00000 n \n');put(`trailer<</Size ${T}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);return new Blob(out,{type:'application/pdf'})}
 async function clip(t){try{await navigator.clipboard.writeText(t);return true}catch{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}}
-async function webGo(){if(!W?.ready)return;const v=SVC[S.set.svc],ok=clip(W.prompt);for(const[i,[b,n]]of(W.files||[]).entries())setTimeout(()=>dl(b,n),i*350);
- const go=()=>{const w=window.open(v.u,'_blank');if(w)w.opener=null;return w};
- if(!await ok){wMsg={err:1,t:'瀏覽器不讓網頁複製。請展開下面的「看指令內容」自行複製。'};render();return}
- W.sent=true;const w=W.files?null:go();if(!W.files&&!w)wMsg={t:`指令已複製。請自行打開 ${v.n}。`};render()}
+const grp=b=>S.web?.gs.find(g=>g.b===b);
+const wFiles=f=>(f.files||[]).forEach(([b,n],i)=>setTimeout(()=>dl(b,n),i*350));
+/* what：all 三件事一次做完，copy 只複製，file 只下載，open 只開分頁 */
+async function webGo(b,what){const g=grp(b),f=GF.get(b);if(!g||!f?.ready)return;const v=SVC[g.svc];wMsg=null;
+ if(what==='all'||what==='copy'){if(!await clip(f.prompt)){wMsg={err:1,t:'瀏覽器不讓網頁複製。請展開「看提示詞」自行複製。'};return render()}}
+ if(what==='all'||what==='file')wFiles(f);
+ if(what==='all'||what==='open'){const w=window.open(v.u,'_blank');if(w)w.opener=null;else wMsg={t:`瀏覽器擋下了新分頁。提示詞已經複製，請自行打開 ${v.n}，或在網址列右邊允許這個網站開啟彈出式視窗。`}}
+ if(what!=='open'){g.sent=true;S.web.last=b}save();if(wMsg)render();else drawRow(g)}
 /* 讀回覆：容許前後有說明文字；回覆被截斷時，救回已經完整的每一筆 */
 function readReply(t,key){
  t=String(t).replace(/[\u200b\ufeff\u00a0]/g,' ');const batch=t.match(/["“]batch["”]\s*:\s*["“]([a-z0-9]+)["”]/)?.[1];
@@ -737,34 +767,56 @@ function readReply(t,key){
   for(const f of[x=>x,x=>x.replace(/[\u0000-\u001f]+/g,' ').replace(/,\s*([}\]])/g,'$1')])try{o=JSON.parse(f(raw));break}catch{}
   if(o)out.push(o);else bad++;i=j+1}
  return{batch,items:out,bad}}
-async function webRead(t){
- if(!W)return;if(!t||!t.trim()){wMsg={err:1,t:'剪貼簿是空的。請先在回覆的程式碼區塊按「複製」。'};return render()}
- const w=W,key=w.k==='ocr'?'pages':'results',n=SVC[S.set.svc].n;
- /* 指令裡有示範格式，不可以當成回覆 */
- if(/只輸出一個 JSON 程式碼區塊/.test(t)){wMsg={err:1,t:`剪貼簿裡還是剛才的指令。請到 ${n}，在它回答的程式碼區塊按「複製」，再回來讀取。`};return render()}
- const r=readReply(t,key);
- if(!r.items){wMsg={err:1,t:`看不懂這段回覆。請確認複製的是 ${n} 回答裡的整個程式碼區塊。如果它沒有照格式回答，可以請它「請照指定的 JSON 格式重新輸出」。`};return render()}
- if(r.batch!==w.b){wMsg={err:1,t:'這是別一輪的回覆，請複製最新那一則。'};return render()}
- const m=n+' 網頁版',items=w.ids.map(id=>w.k==='ocr'?pg(id):stu(id)).filter(Boolean);
- let left;if(w.k==='ocr')left=putOcr(items,{pages:r.items},m);else left=putGrade(items,{results:r.items},w.snap,m);
- const ok=items.length-left.length;if(!ok){wMsg={err:1,t:'回覆裡沒有這一輪的內容，請重新複製，或重做這一輪。'};return render()}
- wDone++;if(w.k==='ocr')group();await saveNow();
- const msg={t:(w.k==='ocr'?`收到 ${ok} 頁文字。`:`收到 ${ok} 位的評語。`)+(left.length?`有 ${left.length} ${w.k==='ocr'?'頁':'位'}回覆不完整，會排進下一輪。`:'')};
- const{P,G}=webTodo();
- if(w.k==='ocr'&&!P.length&&S.set.pause&&S.students.some(s=>s.flags.length&&!s.result)){W=null;S.view=2;notice={t:'照片都讀完了。標黃線的作品需要您看一下，確認後按「開始批改」。'};save();return render()}
- if(!P.length&&!G.length){W=null;S.view=3;S.cur=w.force&&items.length===1&&w.k==='grade'?items[0].id:'all';notice={t:'全部完成。請核對評語，再下載 Word 或成績表。'};save();return render()}
- await webPrep();wMsg=msg;render()}
+/* 收回答：依代碼自動放到正確的組，和貼在哪一格無關。quiet 用在自動讀取，不是回答就不出聲 */
+async function webRead(t,hint,quiet){
+ if(!S.web||S.view!==4)return;const bad=x=>{if(!quiet||x.loud){wMsg={err:1,t:x.t||x,b:x.b||hint};render()}},hg=hint&&grp(hint);
+ if(!t||!t.trim())return bad('剪貼簿是空的。請先在回答的程式碼區塊按「複製」。');
+ if(/只輸出一個 JSON 程式碼區塊/.test(t))return bad('剪貼簿裡還是提示詞，不是回答。請到 Gemini 或 ChatGPT，在它回答的程式碼區塊按「複製」。');
+ if(/附件放錯了/.test(t)&&t.length<400)return bad(`${hg?`第 ${hg.no} 組`:'這一組'}的附件放錯了。請開新對話，重新貼上提示詞，並附上檔名是同一組的檔案。`);
+ const kind=/"results"\s*:\s*\[/.test(t)?'grade':'ocr',r=readReply(t,kind==='ocr'?'pages':'results');
+ if(!r.items)return bad('看不懂這段回答。請確認複製的是整個程式碼區塊。如果它沒有照格式回答，可以請它「請照指定的 JSON 格式重新輸出」。');
+ const g=r.batch?grp(r.batch):hg;
+ if(!g||g.k!==kind)return bad('這段回答不屬於表上的任何一組，可能是之前的作業，或照片後來有增減。');
+ if(g.done)return bad(`這是第 ${g.no} 組的回答，先前已經收回了。請複製其他組的回答。`);
+ /* 核對照片上的暗號，抓出提示詞和附件不同組的情況 */
+ const tags=r.items.map(x=>String(x.tag||'').toUpperCase().replace(/[^A-Z]/g,'')).filter(x=>x.length===3);
+ if(kind==='ocr'&&tags.length&&!tags.includes(g.tag)){const o=S.web.gs.find(x=>tags.includes(x.tag));if(o)return bad({loud:1,b:g.b,t:`沒有收下：這個對話用的是第 ${g.no} 組的提示詞，附件卻是第 ${o.no} 組的檔案。請開新對話，重做第 ${g.no} 組。`})}
+ const all=gItems(g),live=all.filter(Boolean),at=i=>live.indexOf(all[i]);const m=SVC[g.svc].n+' 網頁版';let left;
+ if(kind==='ocr')left=putOcr(live,{pages:r.items.flatMap(x=>{const k=all[+x.photo-1]?at(+x.photo-1):-1;return k<0?[]:[{...x,photo:k+1}]})},m);
+ else left=putGrade(live,{results:r.items.flatMap(x=>{const n=+String(x.code).replace(/\D/g,'')-1,k=all[n]?at(n):-1;return k<0?[]:[{...x,code:code(k)}]})},live.map(s=>g.snap?.[all.indexOf(s)]||hash(textOf(s))),m);
+ const ok=live.length-left.length,u=kind==='ocr'?'頁':'位';if(!ok)return bad(`第 ${g.no} 組的回答裡沒有可以用的內容，請重做這一組。`);
+ g.done=true;g.got=ok;GF.delete(g.b);
+ if(left.length){addGroups(g.k,left,{of:g.no,...(g.force?{force:1}:{})})}
+ let msg=`第 ${g.no} 組已收回 ${ok} ${u}。`+(hint&&hint!==g.b&&hg?`（貼在第 ${hg.no} 組的格子裡，已自動放到正確的組。）`:'')+(left.length?`有 ${left.length} ${u}回答不完整，已另外排成第 ${S.web.gs.at(-1).no} 組，請再送一次。`:'');
+ await saveNow();if(wOpen().length){wMsg={t:msg};render();prepAll();return}
+ /* 全部收齊，進到下一個階段 */
+ const wasOcr=S.web.gs.some(x=>x.k==='ocr'),only=S.web.gs.length===1&&g.force?live[0]:null;S.web=null;if(wasOcr)group();const{G}=webTodo();
+ if(wasOcr&&!only&&S.set.pause&&S.students.some(s=>s.flags.length&&!s.result)){S.view=2;notice={t:'照片都讀完了。標黃線的作品需要您看一下，確認後按「開始批改」。'};save();return render()}
+ if(only&&wasOcr){S.view=only.sid&&stu(only.sid)?.result?3:2;notice={t:'這一頁已重新辨識。'};save();render();return view(only.id)}
+ if(G.length){webBoard();wMsg={t:(wasOcr?'照片都讀完了，接著批改。':'')+`共 ${G.length} 位，分成 ${wOpen().length} 組。`};return render()}
+ S.view=3;S.cur=only?only.id:'all';notice={t:'全部完成。請核對評語，再下載 Word 或成績表。'};save();render()}
+/* 按過一次「讀取」並允許後，切回這一頁就自動讀剪貼簿裡的回答 */
+addEventListener('focus',()=>setTimeout(async()=>{if(S.view!==4||!S.web||!S.set.autoclip||!document.hasFocus())return;try{if((await navigator.permissions.query({name:'clipboard-read'})).state!=='granted')return;const t=await navigator.clipboard.readText();if(t===lastClip||!/"batch"/.test(t)||/只輸出一個 JSON 程式碼區塊/.test(t))return;lastClip=t;const g=grp(readReply(t,'pages').batch);if(g&&!g.done)webRead(t,null,true)}catch{}},150));
+const wState=g=>g.done?['ok',`已收回 ${g.got} ${g.k==='ocr'?'頁':'位'}`]:g.sent?['go','等待回答']:['','還沒送出'];
+function rowH(g){const v=SVC[g.svc],f=GF.get(g.b),o=g.k==='ocr',it=gItems(g).filter(Boolean),[c,st]=wState(g),dis=f?.ready?'':' disabled',gpt=g.svc==='chatgpt',fl=gpt?'照片':'PDF';
+ const ix=it.map(p=>S.pages.indexOf(p)+1),run_=ix.every((n,i)=>!i||n===ix[i-1]+1),what=o?(it.length===1?`第 ${ix[0]} 頁`:run_?`第 ${ix[0]} 到 ${ix.at(-1)} 頁`:`第 ${ix.join('、')} 頁`):`${it.length} 位學生`;
+ return`<div class="gno" style="background:${GCOL[(g.no-1)%8]}"><b>${g.no}</b><span>組</span></div>
+ <div class="gwhat"><b>${what}</b>${g.of?`<span class="soft">　補第 ${g.of} 組</span>`:g.force?'<span class="soft">　重做</span>':''}${o?`<div class="mini">${it.map(p=>`<img src="${URLS.get(p.id)||''}" alt="${esc(p.name)}" title="${esc(p.name)}">`).join('')}</div>`:`<div class="soft">${it.map(s=>esc(label(s))).join('、')}</div>`}</div>
+ ${g.done?`<div></div><div></div>`:`<div class="gsend">${f?.err?`<p class="danger" style="margin:0 0 6px">${esc(f.err)}</p><button data-act="wdel" data-b="${g.b}">移除這組</button>`:`<button class="${g.sent?'':'primary'}" data-act="wgo" data-b="${g.b}" data-w="all"${dis}>${f?.ready?(o?`複製提示詞、下載 ${fl}、開新分頁`:'複製提示詞、開新分頁'):'準備中…'}</button>
+ <div class="row small"><button class="link" data-act="wgo" data-b="${g.b}" data-w="copy"${dis}>只複製提示詞</button>${o?`<button class="link" data-act="wgo" data-b="${g.b}" data-w="file"${dis}>只下載 ${fl}</button>`:''}<button class="link" data-act="wgo" data-b="${g.b}" data-w="open"${dis}>只開 ${v.n}</button></div>
+ ${o&&f?.ready?`<div class="soft">附件：${esc(gpt?`第${g.no}組_照片1 到 ${it.length}（.jpg）`:f.files[0][1])}</div>`:''}<details><summary class="soft">看提示詞</summary><textarea readonly rows="7">${esc(f?.prompt||'')}</textarea></details>`}</div>
+ <div class="gback"><button data-act="wpaste" data-b="${g.b}">讀取回答</button><textarea class="wreply" data-b="${g.b}" rows="2" aria-label="貼上第 ${g.no} 組的回答" placeholder="或在這裡按 Ctrl+V，貼上第 ${g.no} 組的回答"></textarea>${wMsg?.err&&wMsg.b===g.b?`<div class="note err" role="alert">${esc(wMsg.t)}</div>`:''}</div>`}
+ <div class="gst ${c}">${st}</div>`}
+function drawRow(g){const e=document.querySelector(`[data-row="${g.b}"]`);if(!e)return;const t=e.querySelector('.wreply')?.value;e.className='grow'+(g.done?' done':'');e.innerHTML=rowH(g);if(t)e.querySelector('.wreply').value=t}
 function v4(){
- if(!W)return noticeH()+`<div class="sheet"><p>目前沒有要處理的作文。</p><button data-act="go" data-v="1">回到第一步</button></div>`;
- const v=SVC[S.set.svc],o=W.k==='ocr',left=webLeft(),f=S.set.svc==='chatgpt'?`${W.n} 張照片`:' PDF 檔';
- return`<div class="fb" style="max-width:52em;margin:auto">${noticeH()}${wMsg?`<div class="note${wMsg.err?' err':''}" role="alert">${esc(wMsg.t)}</div>`:''}
- <div class="row" style="margin-bottom:12px"><h2 style="margin:0 auto 0 0">${o?`讀出 ${W.n} 頁照片的文字`:`批改 ${W.n} 位學生`}<span class="soft">　大約還要 ${Math.max(1,left)} 輪</span></h2><label class="row soft">使用 ${sel('svc',Object.entries(SVC).map(([k,x])=>[k,x.n]))}</label></div>
- <div class="sheet"><ol class="steps">
- <li><b>${o?`複製指令，並下載${f}`:`複製指令，並開啟 ${v.n}`}</b><button class="${W.sent?'':'primary'}" data-act="wgo"${W.ready?'':' disabled'}>${W.ready?(o?'複製指令並下載':`複製並開啟 ${v.n}`):'準備中…'}</button>${o?`<a href="${v.u}" target="_blank" rel="noopener">開啟 ${v.n}</a>`:''}</li>
- <li><b>到 ${v.n} 按 Ctrl+V 貼上${o?`，加入剛下載的${f}`:''}，然後送出</b><span class="soft">Mac 請按 Command+V。${v.n==='Gemini'?'請選能力較強的思考模型，效果較好。':''}每一輪都用新的對話。</span></li>
- <li><b>回答完成後，按程式碼區塊右上角的「複製」，再回到這裡</b><button class="${W.sent?'primary':''}" data-act="wpaste">讀取回覆</button><textarea id="wreply" rows="2" aria-label="貼上回覆" placeholder="也可以直接在這裡按 Ctrl+V 貼上回覆，貼上後會自動讀取"></textarea></li></ol>
- <details><summary>看指令內容</summary><textarea readonly rows="10" style="margin-top:8px">${esc(W.prompt||'')}</textarea></details></div>
- <p class="soft" style="margin-top:12px">進度會自動存檔，可以隨時離開，下次按「開始」接著做。${o?'':'指令裡不含抬頭的姓名和座號。'}個人帳號的對話可能被用來改進 AI，也可能有人工審閱，請先遮住照片上的姓名；學校的教育版帳號保護較完整。</p></div>`}
+ if(!S.web)return noticeH()+`<div class="sheet"><p>目前沒有要處理的作文。</p><button data-act="go" data-v="1">回到第一步</button></div>`;
+ const v=SVC[S.set.svc],gs=S.web.gs,done=gs.filter(g=>g.done).length,o=wOpen().some(g=>g.k==='ocr');
+ return`${noticeH()}<div class="row" style="margin-bottom:6px"><h2 style="margin:0 auto 0 0">${o?'讀出照片的文字':'批改作文'}　<span class="soft">已收回 ${done} / ${gs.length} 組</span></h2><label class="row soft" style="flex-wrap:nowrap;white-space:nowrap">使用 ${sel('svc',Object.entries(SVC).map(([k,x])=>[k,x.n]))}</label></div>
+ <ol class="how"><li>每一組按綠色按鈕，會開一個新分頁。貼上提示詞（Ctrl+V）${o?`，加入<b>同一組</b>的${S.set.svc==='chatgpt'?'照片':' PDF'}`:''}，然後送出。</li><li>不用等它答完，可以接著送下一組。一次開 3 到 4 個分頁比較順。</li><li>答完後，按程式碼區塊的「複製」，再回到這裡讀取。<b>貼在哪一格都可以</b>，會自動放到正確的組。</li></ol>
+ ${wMsg&&!(wMsg.err&&wMsg.b&&grp(wMsg.b)&&!grp(wMsg.b).done)?`<div class="note${wMsg.err?' err':''}" role="alert">${esc(wMsg.t)}</div>`:''}
+ <div class="row" style="margin:0 0 12px"><button class="primary" data-act="wpaste">讀取剪貼簿裡的回答</button><label class="check" style="margin:0"><input type="checkbox" data-set="autoclip"${S.set.autoclip?' checked':''}><span>切回這一頁時自動讀取</span></label></div>
+ <div class="board"><div class="grow ghead"><div>組別</div><div>內容</div><div>送給 ${v.n}</div><div>貼回回答</div><div>狀態</div></div>${gs.map(g=>`<div class="grow${g.done?' done':''}" data-row="${g.b}">${rowH(g)}</div>`).join('')}</div>
+ <p class="soft" style="margin-top:12px">進度會自動存檔，可以隨時離開，下次按「開始」接著做。${o?'每一頁左上角都印了組別和代碼，附件放錯時會提醒您。':'提示詞裡不含抬頭的姓名和座號。'}${S.set.svc==='gemini'?'請選能力較強的思考模型，效果較好。':''}個人帳號的對話可能被用來改進 AI，也可能有人工審閱，請先遮住照片上的姓名；學校的教育版帳號保護較完整。</p>`}
 
 /* ========== 畫面 ========== */
 const sel=(k,o,v=S.set[k])=>`<select data-set="${k}">${o.map(([a,b])=>`<option value="${esc(a)}"${a===v?' selected':''}>${esc(b)}</option>`).join('')}</select>`;
@@ -773,7 +825,7 @@ const thumb=p=>`<button class="thumb" data-act="view" data-id="${p.id}" title="$
 const maskH=p=>p.masks.map(m=>`<i class="mask" style="left:${m[0]*100}%;top:${m[1]*100}%;width:${m[2]*100}%;height:${m[3]*100}%"></i>`).join('');
 const noticeH=()=>notice?`<div class="note${notice.err?' err':''}" role="alert">${esc(notice.t)}${notice.sw?` <button data-act="switch">改用 ${esc(notice.sw.m)} 繼續（較快，但品質較低）</button>`:''}</div>`:'';
 function startLabel(){const p=plan();if(S.pages.some(x=>x.ocr)&&(p.P||p.G))return p.P?'繼續':'開始批改';return p.P?'開始批改全班':'都批改好了'}
-function quotaH(){const p=plan();if(!p.P&&!p.G)return'';if(S.set.via==='web')return`<div class="soft" style="margin:0 0 12px">大約需要 ${webLeft()} 輪複製貼上。</div>`;
+function quotaH(){const p=plan();if(!p.P&&!p.G)return'';if(S.set.via==='web')return`<div class="soft" style="margin:0 0 12px">大約分成 ${webLeft()} 組，可以同時開好幾個分頁一起做。</div>`;
  const L=[['辨識','ocr',p.oc],['評語','grade',p.gc]].filter(x=>x[2]),main=r=>chain(r).filter(m=>!isLite(m)||m===S.set[r+'Model']),left=r=>main(r).reduce((t,m)=>t+leftOf(m),0);
  const all=new Set(L.flatMap(x=>main(x[1]))),tot=[...all].reduce((t,m)=>t+leftOf(m),0),over=!paid()&&(L.some(x=>x[2]>left(x[1]))||L.reduce((t,x)=>t+x[2],0)>tot);
  return`<div class="soft" style="margin:0 0 12px">${L.map(([t,r,n])=>`${t}約需 ${n} 次`).join('，')}${paid()?'':`。主要模型今天估計還有 ${tot} 次免費額度`}</div>${over?`<div class="note">主要模型今天的額度可能不夠一次做完。${S.set.relay?'不夠的部分會改用較精簡的 Flash-Lite；想用主要模型做完，可以分兩天。':'用完時會自動存檔，額度重置後可以接著做。'}</div>`:''}`}
@@ -787,7 +839,7 @@ function v1(){const s=S.set,n=S.pages.length;
  </div><div>
  <div class="sheet"><h2>批改方式</h2>
  <label class="check"><input type="radio" name="via" value="api"${s.via==='api'?' checked':''}><span><b>自動批改</b><br><span class="soft">貼一次 Gemini API 金鑰，按一個按鈕做完全班。免費額度有時會塞車。</span></span></label>
- <label class="check"><input type="radio" name="via" value="web"${s.via==='web'?' checked':''}><span><b>用 Gemini 或 ChatGPT 網頁版</b><br><span class="soft">不用金鑰，用您平常的帳號。每一輪複製、貼上各一次，約 5 位學生一輪。</span></span></label>
+ <label class="check"><input type="radio" name="via" value="web"${s.via==='web'?' checked':''}><span><b>用 Gemini 或 ChatGPT 網頁版</b><br><span class="soft">不用金鑰，用您平常的帳號。自動分組列成總表，每組複製、貼上各一次，可以同時開好幾個分頁。</span></span></label>
  ${s.via==='web'?fld('使用哪一個',sel('svc',Object.entries(SVC).map(([k,x])=>[k,x.n])))+(s.svc==='chatgpt'?'<p class="soft">手寫照片建議用 Gemini。ChatGPT 免費版每天能上傳的檔案很少。</p>':''):` ${fld('貼上金鑰',`<input type="password" id="key" value="${esc(KEY)}" autocomplete="off" spellcheck="false">`)}
  <div class="row" style="margin-bottom:10px"><button data-act="test">測試金鑰</button><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">免費取得金鑰</a></div>
  ${keyMsg?`<p class="soft" role="status">${esc(keyMsg)}</p>`:''}
@@ -933,7 +985,7 @@ document.addEventListener('pointerdown',e=>{if(!V?.draw)return;const f=e.target.
 
 /* ---------- 操作 ---------- */
 const ACT={
- wgo:()=>webGo(),wpaste:async()=>{let t='';try{t=await navigator.clipboard.readText()}catch{wMsg={err:1,t:'瀏覽器不讓網頁讀取剪貼簿。請點下面的格子，按 Ctrl+V 貼上。'};render();$('#wreply')?.focus();return}webRead(t)},
+ wgo:d=>webGo(d.b,d.w),wdel:d=>{S.web.gs=S.web.gs.filter(g=>g.b!==d.b);webBoard()},wpaste:async d=>{let t='';try{t=await navigator.clipboard.readText()}catch{wMsg={err:1,t:'瀏覽器不讓網頁讀取剪貼簿。請點任一組的格子，按 Ctrl+V 貼上。',b:d.b};render();const e=document.querySelector(d.b?`.wreply[data-b="${d.b}"]`:'.wreply');e?.focus();return}lastClip=t;webRead(t,d.b)},
  gdoc:()=>gdoc(),pickfile:()=>$('#files').click(),split:async()=>{if(await importText(paste,'文字稿'))paste=''},
  go:d=>{S.view=+d.v;save();render();scrollTo(0,0)},
  test:testKey,start:()=>start(),stop:()=>run?.abort(),
@@ -961,7 +1013,7 @@ const ACT={
  ord:d=>{const a=stu(pg(V.id).sid).pages,i=a.indexOf(V.id),j=i+ +d.d;[a[i],a[j]]=[a[j],a[i]];save();drawV()},
  ordp:d=>{const a=S.pages,i=a.findIndex(p=>p.id===V.id),j=i+ +d.d;[a[i],a[j]]=[a[j],a[i]];save();drawV()},
  delp:async()=>{const p=pg(V.id);if(!confirm('要刪除這一頁嗎？'))return;const s=stu(p.sid);if(s)s.pages=s.pages.filter(x=>x!==p.id);S.pages=S.pages.filter(x=>x!==p);dropEmpty();await dbDo('img','readwrite',o=>o.delete(p.id));MEM.delete(p.id);dropEnh(p.id);save();$('#dlg').close()},
- reocr:async()=>{if(S.set.via==='web'){const p=pg(V.id);$('#dlg').close();S.view=4;notice=null;webPrep({k:'ocr',items:[p]});return}if(!KEY){alert('請先在第一步貼上 Gemini 金鑰。');return}const p=pg(V.id),id=p.id,keep=p.ocr;$('#dlg').close();run=new AbortController();say('重新辨識這一頁',null);render();
+ reocr:async()=>{if(S.set.via==='web'){const p=pg(V.id);$('#dlg').close();notice=null;webBoard({k:'ocr',items:[p]});return}if(!KEY){alert('請先在第一步貼上 Gemini 金鑰。');return}const p=pg(V.id),id=p.id,keep=p.ocr;$('#dlg').close();run=new AbortController();say('重新辨識這一頁',null);render();
   try{hq=true;await ocrBatch([p],run.signal,1);if(p.ocr.lines&&S.set.reread!=='once'){say('再讀一次並比對',null);try{await ocrAgain([p],run.signal)}catch(e){if(!(e instanceof DayQuota||e instanceof Fatal))throw e}}notice={t:p.ocr.twice?'這一頁已讀兩次並比對。':'這一頁已重新辨識。'}}catch(e){if(!p.ocr?.text)p.ocr=keep;if(e instanceof FreeKey){S.set.tier='free'}notice={err:1,t:e instanceof FreeKey?'這組金鑰還是免費額度，已改回免費設定，請再試一次。':e instanceof DayQuota?`${e.model} 今天的免費額度用完了。`:e instanceof Stop?'已停止。':e.message}}finally{hq=false;run=null;dockSub='';save();render();if(pg(id))view(id)}}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled)ACT[b.dataset.act](b.dataset,b)});
@@ -982,8 +1034,8 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.name==='via'){S.set.via=t.value;notice=null;save();render();return}
  const k=t.dataset.set;if(!k)return;
  if(t.type==='checkbox'){S.set[k]=t.checked;if(k==='remember')ls.set('aji-key',t.checked&&KEY?KEY:null);save()}
- else if(t.tagName==='SELECT'){S.set[k]=t.value;if(k==='lang'&&t.value!=='en'&&S.set.score==='gsat')S.set.score='range';save();if(k==='svc'&&S.view===4)webPrep(W&&{k:W.k,items:W.ids.map(id=>W.k==='ocr'?pg(id):stu(id)).filter(Boolean).slice(0,wSize(W.k))});else render()}});
-document.addEventListener('paste',e=>{if(e.target.id==='wreply'){e.preventDefault();webRead(e.clipboardData.getData('text'))}});
+ else if(t.tagName==='SELECT'){S.set[k]=t.value;if(k==='lang'&&t.value!=='en'&&S.set.score==='gsat')S.set.score='range';save();if(k==='svc'&&S.view===4)webBoard();else render()}});
+document.addEventListener('paste',e=>{const x=e.target;if(x.classList?.contains('wreply')){e.preventDefault();webRead(e.clipboardData.getData('text'),x.dataset.b)}else if(S.view===4&&S.web&&!$('#dlg').open&&!/^(INPUT|TEXTAREA)$/.test(x.tagName)){e.preventDefault();webRead(e.clipboardData.getData('text'))}});
 document.addEventListener('focusout',e=>{const t=e.target;if(!t.dataset?.path)return;const r=stu(S.cur)?.result;if(!r)return;const ks=t.dataset.path.split('.'),l=ks.pop();let o=r;for(const k of ks)o=o[k];let v=t.innerText.trim();if(l==='score'&&r.mode!=='grade'){if(v===''||isNaN(+v)){t.innerText=r.score;return}v=+v}
  if(String(o[l])!==String(v)){o[l]=v;const mk=o.id&&stu(S.cur).marks?.find(m=>m.id===o.id);if(mk){mk.v=v;mk.ai=false}save();if(l==='score'){const em=$('.list [aria-current=true] em');if(em)em.textContent=scoreT(r)}}});
 for(const n of['dragover','dragleave','drop'])document.addEventListener(n,e=>{if(![...(e.dataTransfer?.types||[])].includes('Files'))return;e.preventDefault();$('#drop')?.classList.toggle('over',n==='dragover');if(n==='drop'){if(S.view!==1){S.view=1;render()}addFiles(e.dataTransfer.files)}});
@@ -1052,7 +1104,7 @@ function fixOld(){const fresh=S.students.filter(s=>s.result&&!stale(s));for(cons
 (async()=>{db=await openDB();
  try{const o=await dbDo('kv','readonly',s=>s.get('state'));if(o?.v===1){S={...S,...o,set:{...DEF,...o.set}};fixOld();for(const p of S.pages){const b=await dbDo('img','readonly',s=>s.get(p.id));if(b)URLS.set(p.id,URL.createObjectURL(b))}}}catch{}
  KEY=ls.get('aji-key')||'';if(!db)notice={err:1,t:'這個瀏覽器不能儲存進度（可能是無痕模式）。關閉網頁後資料會消失，請做完就下載。'};
- else if(S.view===4){webPrep();return}
+ else if(S.view===4){webBoard();return}
  else if(S.pages.length&&!S.demo&&(plan().P||plan().G))notice={t:'已找回上次的進度，可以接著做。'};
  render()})();
 
