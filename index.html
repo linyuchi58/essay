@@ -131,6 +131,10 @@ dialog::backdrop{background:#0b2016b8}
 .ms p:empty{width:40px}.gz .zz{color:#333}#pvp [data-i]{cursor:pointer}#pvp [data-i]:hover{background:#ffe9a8}.gz .el{position:absolute;white-space:pre;color:#1b1b1b}
 .ms.en{direction:ltr}.ms.en>div{writing-mode:horizontal-tb;height:auto;width:auto;min-width:0;padding:4px 18px 12px;letter-spacing:0;font:19px/38px "Times New Roman",serif;background-image:linear-gradient(transparent 37px,var(--grid) 37px);background-size:100% 38px;background-position:0 0}.ms.en p{text-indent:2em;line-break:auto}.ms.en .good{text-emphasis:none;text-decoration:underline wavy var(--red) 1px;text-underline-offset:5px}.ms.en .note{box-shadow:inset 0 -2px 0 var(--red)}
 .ms.en.ws>div{font:19px/38px var(--kai)}.ms.en.ws p{text-indent:0}.ms.ws .wq{color:var(--soft);font-family:var(--sans);font-size:15px;font-weight:700}.ms.ws .wd{font-style:italic;color:#3c5a86}.ms.ws .zc{width:auto;height:32px;font-size:12px;margin:0 3px}
+.sortable .thumb{cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.thumb img{-webkit-user-drag:none;pointer-events:none}
+.ghost{position:fixed;left:0;top:0;z-index:20;pointer-events:none;box-shadow:0 8px 24px #0007;border:2px solid var(--green);opacity:.95}.thumb.lift{display:none}.slot{border:3px dashed var(--red);background:var(--red-bg);border-radius:2px;min-width:100px}
+.st.over{outline:3px solid var(--green);outline-offset:-1px}.newst{display:none;border:3px dashed var(--grid);background:var(--paper);padding:11px;text-align:center;color:var(--soft);font-weight:700}.dragging .newst{display:block;position:sticky;bottom:12px}.newst.over{border-color:var(--red);background:var(--red-bg);color:var(--red)}body.dragging,body.dragging *{cursor:grabbing!important}
+.landed{animation:land 1.4s}@keyframes land{0%{box-shadow:0 0 0 5px #e3a008}100%{box-shadow:0 0 0 5px #e3a00800}}@media(prefers-reduced-motion:reduce){.landed{animation:none;outline:3px solid #e3a008}.ghost{transition:none}}
 #pad{width:min(460px,94vw);height:auto;padding:20px}#pad .keys{margin-top:12px;display:grid;gap:5px}#pad .keys button{font:22px/1.3 var(--kai);min-width:48px;margin-right:5px;padding:4px 8px}#pad .zb{font:22px/1.3 var(--kai)}
 #print{display:none}
 [hidden]{display:none!important}
@@ -835,7 +839,7 @@ function v1(){const s=S.set,n=S.pages.length;
  return`<div class="cols"><div>${noticeH()}
  <label class="drop" id="drop"><input type="file" id="files" multiple accept="image/*,.pdf,application/pdf,.docx,.txt"><b>選擇或拖曳全班的作文照片或檔案</b><span class="soft">JPG、PNG、PDF、Word 都可以一次全選。打字的檔案會直接讀文字，不用辨識</span></label>
  ${n&&!S.demo?`<div class="sheet" style="margin-top:16px">${quotaH()}<button class="primary big" data-act="start"${run||!(plan().P||plan().G)?' disabled':''}>${startLabel()}</button></div>`:''}
- ${n?`<div class="row" style="margin-top:16px"><h2 style="margin:0 auto 0 0">${n} 頁${S.demo?'（範例）':''}</h2><button data-act="wipe" class="danger">清除全部，換下一班</button></div><p class="soft">照片依檔名排列。點照片可以旋轉、調整順序或遮住姓名。</p><div class="thumbs">${S.pages.map(thumb).join('')}</div>`
+ ${n?`<div class="row" style="margin-top:16px"><h2 style="margin:0 auto 0 0">${n} 頁${S.demo?'（範例）':''}</h2><button data-act="wipe" class="danger">清除全部，換下一班</button></div><p class="soft">照片依檔名排列。按住照片拖曳可以調整順序，點一下可以旋轉或遮住姓名。${UNDO?'　<button class="link" data-act="undo">復原剛才的移動</button>':''}</p><div class="thumbs sortable">${S.pages.map(thumb).join('')}</div>`
  :`<div class="sheet" style="margin-top:16px"><h2>拍照方式</h2><p>一位學生的作文連續拍完，再拍下一位。第一頁要拍到姓名或座號，後面的頁面沒寫名字也會自動接上。</p><p>一張照片拍一頁，稿紙拍正、光線均勻，字跡越清楚，辨識越準。</p><button data-act="demo">先看範例成果</button></div>`}
  ${n&&!S.demo?'':textH()}
  </div><div>
@@ -866,12 +870,12 @@ function v1(){const s=S.set,n=S.pages.length;
 const mo=v=>[...new Set([v,...MODELS])].map(m=>[m,m]);
 function v2(){
  if(!S.students.length)return noticeH()+`<div class="sheet"><p>辨識完成後，這裡會列出每位學生和他的稿紙。</p><button data-act="go" data-v="1">回到第一步</button></div>`;
- const ms=missing(),un=S.pages.filter(p=>!p.ocr).length;
+ const ms=missing(),un=S.pages.filter(p=>!p.ocr&&!stu(p.sid)).length;
  return noticeH()+`<div class="row" style="margin-bottom:14px"><h2 style="margin:0 auto 0 0">${S.students.length} 位學生，${S.pages.length} 頁</h2><button class="primary" data-act="start"${run||!(plan().P||plan().G)?' disabled':''}>${startLabel()}</button></div>
- ${ms.length?`<div class="note">名單上還有 ${ms.length} 位沒有找到作品：${ms.map(r=>esc([r.seat,r.name].filter(Boolean).join(' '))).join('、')}</div>`:''}${un?`<p class="soft">還有 ${un} 頁沒有辨識。</p>`:''}
- <p class="soft">頁面放錯人時，點照片就能改到正確的學生，也可以修正辨識錯的字。</p>`+S.students.map(s=>`<div class="st${s.flags.length?' flag':''}"><div><div class="ids"><input aria-label="座號" data-stu="${s.id}" data-k="seat" value="${esc(s.seat)}" placeholder="座號"><input aria-label="姓名" data-stu="${s.id}" data-k="name" value="${esc(s.name)}" placeholder="姓名"></div>
- ${s.flags.length?`<ul class="flags">${s.flags.map(f=>`<li>${esc(f)}</li>`).join('')}</ul><button data-act="clear" data-id="${s.id}">確認無誤</button>`:''}
- <p class="soft" style="margin:8px 0 0">${esc(titleOf(s)||'沒有題目')}<br>${countT(textOf(s))}${s.result?'，已批改':''}</p></div><div class="thumbs">${s.pages.map(id=>thumb(pg(id))).join('')}</div></div>`).join('')}
+ ${ms.length?`<div class="note">名單上還有 ${ms.length} 位沒有找到作品：${ms.map(r=>esc([r.seat,r.name].filter(Boolean).join(' '))).join('、')}</div>`:''}
+ <div class="row" style="margin-bottom:10px"><span class="soft" style="margin-right:auto">按住縮圖拖曳，可以調整頁面順序，或移到另一位學生。點一下可以看大圖、改字。</span>${UNDO?'<button data-act="undo">復原剛才的移動</button>':''}</div>${un?`<div class="st" data-un="1"><div><b>還沒辨識的 ${un} 頁</b><p class="soft" style="margin:4px 0 0">辨識後會自動分組，也可以先拖到正確的學生。</p></div><div class="thumbs sortable">${S.pages.filter(p=>!p.ocr&&!stu(p.sid)).map(thumb).join('')}</div></div>`:''}`+S.students.map((s,k)=>`<div class="st${s.flags.length?' flag':''}" data-sid="${s.id}"><div><div class="ids"><input aria-label="座號" data-stu="${s.id}" data-k="seat" value="${esc(s.seat)}" placeholder="座號"><input aria-label="姓名" data-stu="${s.id}" data-k="name" value="${esc(s.name)}" placeholder="姓名"></div>
+ ${s.flags.length?`<ul class="flags">${s.flags.map(f=>`<li>${esc(f)}</li>`).join('')}</ul><button data-act="clear" data-id="${s.id}">確認無誤</button>`:''}${k?` <button data-act="merge" data-id="${s.id}"${run?' disabled':''}>併入上一位</button>`:''}
+ <p class="soft" style="margin:8px 0 0">${esc(titleOf(s)||'沒有題目')}<br>${countT(textOf(s))}${s.result?'，已批改':''}</p></div><div class="thumbs sortable">${s.pages.map(id=>thumb(pg(id))).join('')}</div></div>`).join('')+'<div class="newst">放在這裡，另成一位學生</div>'}
 /* 在原文上標記佳句與錯字 */
 function marks(s){const f=finder(textOf(s)),cls=f.cs.map(()=>null);for(const k of['note','good','ins','del','fix'])for(const m of marksOf(s)){if(m.k!==k)continue;const l=f.loc(m);if(!l)continue;for(let i=l[0];i<l[1];i++)if(f.cs[i]!=='\n')cls[i]={...(cls[i]||{}),[k]:m.v||1}}return{cs:f.cs,cls}}
 function manuscript(s){const{cs,cls}=marks(s);let h='<p>',i=0;while(i<cs.length){if(cs[i]==='\n'){h+='</p><p>';i++;continue}const c=cls[i];let j=i+1;while(j<cs.length&&cs[j]!=='\n'&&JSON.stringify(cls[j])===JSON.stringify(c))j++;let t=esc(cs.slice(i,j).join(''));if(!EN())t=t.replace(new RegExp(ZYS,'gu'),z=>`<span class="zc">${zyH(z)}</span>`);h+=!c?t:c.fix?`<mark title="應為「${esc(c.fix)}」">${t}</mark>`:`<span class="${Object.keys(c).join(' ')}" title="${esc([c.note,c.ins&&'後面加「'+c.ins+'」',c.del&&'刪去'].filter(Boolean).join('；'))}">${t}</span>`;i=j}return h+'</p>'}
@@ -1411,6 +1415,43 @@ function wsPages(s,g){const[p0,p1]=PAPER[g.paper],PW=g.land?p1:p0,PH=g.land?p0:p
  const L=ps.length?ps:[null];L.forEach((p,i)=>{const last=i===L.length-1,top=M+(i===0&&g.score&&r&&scoreT(r)?13:0),room=PH-top-M-6-(last?Math.min(minH,PH*.5):0);let h=0,w=0;if(p){h=Math.min(room,W*p.h/p.w);w=h*p.w/p.h}
   let c='';if(last&&T.length){const y=top+h+3,H=PH-y-M-6;let z=3;for(let q=5.6;q>=3;q-=.1)if(need(q)<=H){z=q;break}c=`<div class="cm h" style="left:${M}mm;top:${y}mm;width:${W}mm;height:${H}mm;font-size:${z}mm;line-height:1.6">${T.map(x=>`<p>${esc(x)}</p>`).join('')}</div>`}
   out.push(`<div class="gz hz" style="width:${PW}mm;height:${PH}mm">${i===0&&g.score&&r&&scoreT(r)?`<span class="sc" style="right:${M}mm;top:${M-5}mm;font-size:12mm">${esc(r.score)}</span>`:''}${p?`<img src="${URLS.get(p.id)||''}" alt="" style="position:absolute;left:${(PW-w)/2}mm;top:${top}mm;width:${w}mm;height:${h}mm">${p.masks.length?`<div style="position:absolute;left:${(PW-w)/2}mm;top:${top}mm;width:${w}mm;height:${h}mm">${maskH(p)}</div>`:''}`:''}${c}<span class="ft" style="left:${M}mm;right:${M}mm;bottom:${M-5}mm"><span>${esc(g.name?label(s):s.seat?s.seat+'號':'')}</span><span>${i+1} / ${L.length}</span></span></div>`)});return out.join('')}
+
+/* ========== 拖曳縮圖：調整順序、移到另一位學生 ==========
+   滑鼠按住就能拖；手機和平板長按後再拖，才不會影響捲動 */
+let DG=null,UNDO=null;
+const canDrag=()=>!run&&!adding&&(S.view===1||S.view===2);
+function snapMove(){UNDO={s:JSON.stringify(S.students),o:S.pages.map(p=>p.id),d:Object.fromEntries(S.pages.map(p=>[p.id,p.sid||'']))}}
+/* 把一頁放到某位學生的第 i 個位置；sid 是 new 時另成一位 */
+function movePage(pid,sid,i){const p=pg(pid),old=stu(p.sid);if(old?.result&&old.pages.length===1&&old.id!==sid&&!confirm(`${label(old)} 只剩這一頁，移走後，他的評語也會一起刪除。要繼續嗎？`))return false;
+ snapMove();const to=sid==='new'?newStu():stu(sid);if(!to)return false;const from=old?.pages.indexOf(pid)??-1;if(old)old.pages=old.pages.filter(x=>x!==pid);if(old===to&&from<i)i--;to.pages.splice(clamp(i,0,to.pages.length),0,pid);p.sid=to.id;
+ if(sid==='new'){const k=S.students.indexOf(old);if(k>=0){S.students.pop();S.students.splice(k+1,0,to)}}
+ for(const s of[old,to])if(s)s.flags=s.flags.filter(f=>!/開頭|看不到姓名|沒有讀到/.test(f)||s!==to&&s.pages.length);dropEmpty();return true}
+function dropAt(x,y){const g=DG.ghost;g.hidden=true;const e=document.elementFromPoint(x,y);g.hidden=false;if(e===DG.slot&&DG.to)return DG.to;const box=e?.closest('.st,.newst')||(S.view===1?e?.closest('#main')&&$('#main .thumbs'):null);if(!box)return null;
+ if(box.classList.contains('newst'))return{box,sid:'new',i:0};
+ const T=box.classList.contains('thumbs')?box:box.querySelector('.thumbs'),L=[...T.querySelectorAll('.thumb')].filter(t=>t!==DG.el);if(box.dataset.un)return null;
+ let i=L.findIndex(t=>{const r=t.getBoundingClientRect();return y<r.top||y<r.bottom&&x<r.left+r.width/2});if(i<0)i=L.length;return{box,T,L,sid:box.dataset.sid,i}}
+function dragMove(x,y){DG.x=x;DG.y=y;DG.ghost.style.transform=`translate(${x-DG.dx}px,${y-DG.dy}px) rotate(2deg)`;
+ const t=dropAt(x,y);document.querySelectorAll('.over').forEach(e=>e.classList.remove('over'));DG.to=t;if(!t){DG.slot.remove();return}
+ if(t.sid==='new'){DG.slot.remove();t.box.classList.add('over');return}if(S.view===2)t.box.classList.add('over');t.T.insertBefore(DG.slot,t.L[t.i]||null)}
+function dragOn(){const r=DG.el.getBoundingClientRect(),g=DG.ghost=DG.el.cloneNode(true);DG.on=true;DG.dx=DG.x-r.left;DG.dy=DG.y-r.top;g.className='thumb ghost';g.style.width=r.width+'px';($('#main')).append(g);DG.slot=document.createElement('div');DG.slot.className='slot';DG.slot.style.height=r.height+'px';DG.el.after(DG.slot);DG.el.classList.add('lift');{const T=DG.el.parentNode,b=DG.el.closest('.st'),L=[...T.querySelectorAll('.thumb')];if(!b?.dataset.un)DG.to={box:b||T,T,L:L.filter(t=>t!==DG.el),sid:b?.dataset.sid,i:L.indexOf(DG.el)}}document.body.classList.add('dragging');
+ const tick=()=>{if(!DG?.on)return;const m=70,v=DG.y<m?DG.y-m:DG.y>innerHeight-m?DG.y-innerHeight+m:0;if(v){scrollBy(0,v*.25);dragMove(DG.x,DG.y)}requestAnimationFrame(tick)};requestAnimationFrame(tick);dragMove(DG.x,DG.y)}
+function dragEnd(ok){const d=DG;DG=null;if(!d)return;clearTimeout(d.timer);if(!d.on)return;d.ghost.remove();d.slot.remove();d.el.classList.remove('lift');document.body.classList.remove('dragging');document.querySelectorAll('.over').forEach(e=>e.classList.remove('over'));
+ /* 放開時瀏覽器會再送一次點擊，擋掉才不會打開大圖 */
+ const stop=e=>{e.preventDefault();e.stopPropagation()};addEventListener('click',stop,{capture:true,once:true});setTimeout(()=>removeEventListener('click',stop,true),60);
+ const t=d.to;if(!ok||!t)return;
+ if(S.view===1){const p=pg(d.id),from=S.pages.indexOf(p);if(from===t.i)return;snapMove();S.pages.splice(from,1);S.pages.splice(t.i,0,p)}
+ else{const p=pg(d.id),o=stu(p.sid);let i=t.i;if(o&&o.id===t.sid&&o.pages.indexOf(d.id)===i)return;if(o&&o.id===t.sid&&i>o.pages.indexOf(d.id))i++;if(o&&t.sid==='new'&&o.pages.length===1)return;if(!movePage(d.id,t.sid,i))return}
+ save();const y=scrollY;render();scrollTo(0,y);const e=document.querySelector(`.thumb[data-id="${d.id}"]`);e?.classList.add('landed')}
+document.addEventListener('pointerdown',e=>{const el=e.target.closest('#main .thumb');if(!el||e.button||!canDrag()||!el.closest('.sortable'))return;DG={el,id:el.dataset.id,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,touch:e.pointerType!=='mouse',pid:e.pointerId};if(DG.touch)DG.timer=setTimeout(()=>{if(DG&&!DG.on){navigator.vibrate?.(15);dragOn()}},280)});
+document.addEventListener('pointermove',e=>{if(!DG||e.pointerId!==DG.pid)return;if(!DG.on){const far=Math.hypot(e.clientX-DG.x0,e.clientY-DG.y0)>6;if(DG.touch){if(far){clearTimeout(DG.timer);DG=null}return}if(!far)return;DG.x=e.clientX;DG.y=e.clientY;dragOn();return}e.preventDefault();dragMove(e.clientX,e.clientY)});
+document.addEventListener('pointerup',e=>{if(DG&&e.pointerId===DG.pid)dragEnd(true)});document.addEventListener('pointercancel',e=>{if(DG&&e.pointerId===DG.pid)dragEnd(false)});
+document.addEventListener('touchmove',e=>{if(DG?.on)e.preventDefault()},{passive:false});
+document.addEventListener('contextmenu',e=>{if(DG)e.preventDefault()});document.addEventListener('dragstart',e=>{if(e.target.closest?.('.thumb'))e.preventDefault()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&DG?.on){e.preventDefault();dragEnd(false)}});
+Object.assign(ACT,{
+ undo:()=>{if(!UNDO)return;S.students=JSON.parse(UNDO.s);const o=UNDO.o;for(const p of S.pages)if(p.id in UNDO.d)p.sid=UNDO.d[p.id]||undefined;S.pages.sort((a,b)=>{const x=o.indexOf(a.id),y=o.indexOf(b.id);return(x<0?1e6:x)-(y<0?1e6:y)});for(const s of S.students)s.pages=s.pages.filter(pg);UNDO=null;save();render()},
+ /* 整位併入上一位 */
+ merge:d=>{const k=S.students.findIndex(s=>s.id===d.id),s=S.students[k],to=S.students[k-1];if(!to)return;if(s.result&&!confirm(`${label(s)} 的評語會刪除。要併入 ${label(to)} 嗎？`))return;snapMove();for(const id of s.pages){pg(id).sid=to.id;to.pages.push(id)}to.seat||=s.seat;to.name||=s.name;S.students.splice(k,1);save();const y=scrollY;render();scrollTo(0,y)}});
 </script>
 </body>
 </html>
