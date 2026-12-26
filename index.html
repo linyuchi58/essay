@@ -1111,8 +1111,9 @@ function gzPages(s,g){if(EN())return enPages(s,g);
  const xy=(c,k)=>v?[ox+W-c*pitch-gap-zs-cell,oy+k*cell]:[ox+k*step,oy+c*pitch+gap];
  /* 標記對應到每一格 */
  const at={};for(const m of marksOf(s)){if(!g[{ins:'fix',del:'fix'}[m.k]||m.k])continue;const l=f.loc(m);if(!l)continue;const I=TK.map((x,i)=>x.a<l[1]&&x.b>l[0]&&x.t!=='\n'?i:-1).filter(i=>i>=0);I.forEach((i,z)=>(at[i]||=[]).push({m,first:!z,last:z===I.length-1,n:I.length}))}
- const P=[],page=n=>P[n]||=(P[n]={ch:[],mk:[],nt:[]});let c=0,k=0,last=null;const pos={},put=(ch,i,z)=>{if(k>=g.cells){c++;k=0}
-  if(g.hang&&k===0&&PUNC.test(ch)&&i>0&&last&&TK[i-1].t!=='\n'){last.sub.push(ch);pos[i]=last;return}
+ const P=[],page=n=>P[n]||=(P[n]={ch:[],mk:[],nt:[]});let c=0,k=0,last=null;const pos={},put=(ch,i,z)=>{if(k>=g.cells){
+   /* 標點擠進上一格時，還留在同一行，不可以先換行 */
+   if(g.hang&&PUNC.test(ch)&&i>0&&last&&TK[i-1].t!=='\n'){last.sub.push(ch);pos[i]=last;return}c++;k=0}
   const n=Math.floor(c/g.cols),q={n,c:c%g.cols,k,ch,i,z,sub:[]};page(n).ch.push(q);last=q;if(i>=0)pos[i]=q;k++};
  const title=titleOf(s),plainZ=x=>zyOn?zyOf(toks(x)):[];
  if(title){k=g.cells>=12?4:2;const z=plainZ(title);toks(title).forEach((x,i)=>put(x,-1,z[i]));c++;k=0}
