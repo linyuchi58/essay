@@ -1,6 +1,6 @@
 # 全班作文批改助教
 
-阿集電腦教室製作。拍下全班的手寫作文，或貼上文字稿，自動辨識、分到每位學生，並產生評語、成績表與 Word 檔。
+阿集電腦教室製作。拍下全班的手寫作文，或貼上文字稿，自動辨識、分到每位學生，並產生評語、成績表與 Word 檔，也能連同紅筆批改印在稿紙上。支援國語和英文作文。
 
 **開始使用：<https://linyuchi58.github.io/essay/>**
 
@@ -10,3 +10,7 @@
 - AI 的辨識與評語可能有誤，請老師核對後再發給學生。
 
 請不要把學生作文、名單或評語上傳到這個 repository。
+
+## 第三方資料
+
+注音讀音資料 `zhuyin-data.js` 由[新酷音 libchewing-data](https://github.com/chewing/libchewing-data) 轉換而成，Copyright (c) 2025 libchewing Core Team，採 LGPL-2.1-or-later 授權，全文見 `COPYING-LGPL-2.1.txt`。
