@@ -4,8 +4,9 @@
 
 **開始使用：<https://linyuchi58.github.io/essay/>**
 
-- 每位老師使用自己的 [Gemini 金鑰](https://aistudio.google.com/apikey)，金鑰、照片與評語都存在自己的瀏覽器。
-- 作文內容會送到 Google Gemini 進行辨識和批改。使用免費額度時，請先遮住學生姓名。
+- 兩種批改方式：貼上自己的 [Gemini 金鑰](https://aistudio.google.com/apikey) 自動完成，或搭配 Gemini、ChatGPT 網頁版複製貼上，不用金鑰。
+- 金鑰、照片與評語都存在老師自己的瀏覽器。
+- 作文內容會送到您選用的 AI 服務。請先遮住照片上的學生姓名。
 - AI 的辨識與評語可能有誤，請老師核對後再發給學生。
 
 請不要把學生作文、名單或評語上傳到這個 repository。
