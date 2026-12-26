@@ -579,7 +579,7 @@ function startLabel(){const p=plan();if(S.pages.some(x=>x.ocr)&&(p.P||p.G))retur
 function quotaH(){const p=plan();if(!p.P&&!p.G)return'';
  const L=[['辨識','ocr',p.oc],['評語','grade',p.gc]].filter(x=>x[2]),main=r=>chain(r).filter(m=>!isLite(m)||m===S.set[r+'Model']),left=r=>main(r).reduce((t,m)=>t+leftOf(m),0);
  const all=new Set(L.flatMap(x=>main(x[1]))),tot=[...all].reduce((t,m)=>t+leftOf(m),0),over=!paid()&&(L.some(x=>x[2]>left(x[1]))||L.reduce((t,x)=>t+x[2],0)>tot);
- return`<div class="soft" style="margin:0 0 12px">${L.map(([t,r,n])=>`${t}約需 ${n} 次`).join('，')}${paid()?'':`。主要模型今天估計還有 ${tot} 次免費額度`}</div>${over?'<div class="note">主要模型今天的額度可能不夠一次做完。${S.set.relay?'不夠的部分會改用較精簡的 Flash-Lite；想用主要模型做完，可以分兩天。':'用完時會自動存檔，額度重置後可以接著做。'}</div>':''}`}
+ return`<div class="soft" style="margin:0 0 12px">${L.map(([t,r,n])=>`${t}約需 ${n} 次`).join('，')}${paid()?'':`。主要模型今天估計還有 ${tot} 次免費額度`}</div>${over?`<div class="note">主要模型今天的額度可能不夠一次做完。${S.set.relay?'不夠的部分會改用較精簡的 Flash-Lite；想用主要模型做完，可以分兩天。':'用完時會自動存檔，額度重置後可以接著做。'}</div>`:''}`}
 function v1(){const s=S.set,n=S.pages.length;
  return`<div class="cols"><div>${noticeH()}
  <label class="drop" id="drop"><input type="file" id="files" multiple accept="image/*,.pdf,application/pdf,.docx,.txt"><b>選擇或拖曳全班的作文照片或檔案</b><span class="soft">JPG、PNG、PDF、Word 都可以一次全選。打字的檔案會直接讀文字，不用辨識</span></label>
