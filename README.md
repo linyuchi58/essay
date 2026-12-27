@@ -20,3 +20,14 @@
 批改完成後，可以直接產生講評投影片（可全螢幕播放或下載 PowerPoint）、每位學生的錯字練習單、班級作品集、佳句展示卡，以及列出每位學生特色的優點海報（可以拼貼列印，也可以在大螢幕展示）。這些都在瀏覽器裡完成，不會送出資料。另外可以整理佳句和提示詞，由老師自行上傳到 Gemini Notebook（原 NotebookLM）製作班級觀摩影片。
 
 注音讀音資料 `zhuyin-data2.js` 由[新酷音 libchewing-data](https://github.com/chewing/libchewing-data)（LGPL-2.1-or-later）、[小麥注音](https://github.com/openvanilla/McBopomofo)（MIT）、[ButTaiwan/bpmfvs](https://github.com/ButTaiwan/bpmfvs)（Apache-2.0、MIT）整理而成，並用 [g2pM](https://github.com/kakaobrain/g2pM) 句庫（Apache-2.0）訓練破音字判斷。授權全文見 `COPYING-LGPL-2.1.txt` 和 `THIRD-PARTY-LICENSES.txt`。`zhuyin-data.js` 供舊版備份檔使用。
+
+## 整批處理和自動化
+
+網頁版模式的分組表格可以整批匯出和匯入，也適合交給 AI 瀏覽器代理操作：
+
+- 「下載全部組別提示詞（JSON）」下載 `prompts.json`，內容是陣列，每組有 `groupNo`、`batch`、`kind`（`ocr` 謄錄、`grade` 批改、`src` 對照資料）、`photoCount` 或 `studentCount`、`prompt`、`filenames`。
+- 「下載全部圖片（ZIP）」下載 `images.zip`，檔名和 `filenames` 相同，例如 `G1_P1_R_rp3alw.jpg`。
+- 「匯入回答檔（JSON）」（`#wimp`）一次可以選多個 `.json` 或 `.txt`。單一檔案可以是一組回答、陣列 `[回答, 回答]`，或 `{"1": 回答, "2": 回答}`。
+- 也可以把回答填進 `.wreply` 文字框，離開文字框或按同一組的「讀取回答」就會送出。
+- 謄錄全部收齊後才會產生批改的組別，需要再下載一次提示詞。
+- 批改完成後，「一鍵打包下載全部成果（ZIP）」會把評語、成績表和各種教材一次存檔。
