@@ -138,6 +138,7 @@ dialog::backdrop{background:#0b2016b8}
 .gbox{border-left:6px solid var(--green)}#pad{width:min(460px,94vw);height:auto;padding:20px}#pad .keys{margin-top:12px;display:grid;gap:5px}#pad .keys button{font:22px/1.3 var(--kai);min-width:48px;margin-right:5px;padding:4px 8px}#pad .zb{font:22px/1.3 var(--kai)}
 .srcb{border:1px solid var(--line);border-left:5px solid var(--green);padding:8px 12px;margin:0 0 14px}.srcb>summary{font-weight:700;cursor:pointer}.srck{border-left:6px solid var(--amber)}.pts{list-style:none;padding:0;margin:8px 0 16px}.pts li{display:grid;grid-template-columns:128px 1fr;gap:12px;padding:8px 0;border-bottom:1px solid #e3ebe6;align-items:start}.pts button{padding:3px 8px;font-size:14px}.pts .s-ok button{color:var(--green);border-color:var(--green)}.pts .s-part button{color:var(--amber);border-color:var(--amber)}.pts .s-miss button{color:var(--red);border-color:var(--red)}.pbarx{display:flex;height:14px;background:#f3dcd8;margin-top:5px}.pbarx i{background:var(--green)}.pbarx .h{background:#8fc3a5}.ms.ws .wm{font-family:var(--kai)}@media(max-width:600px){.pts li{grid-template-columns:1fr;gap:4px}}
 .pstar li{padding:6px 0}.pstar li input:not([type=checkbox]),.pstar li select{margin-top:4px;width:100%}#show .stage.ps svg{width:100%;height:100%;display:block}#show.one .ctl [data-d],#show.one .ctl span{display:none}
+.outb{margin-top:16px}.outb summary{font-weight:700;cursor:pointer}.outb ul{list-style:none;padding:0;margin:8px 0}.outb li{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #e3ebe6}.outb li>span{margin-right:auto;overflow-wrap:anywhere}.outb li button{flex:none}
 .fst{padding-left:22px;margin:12px 0}.fst li{margin-bottom:12px}.fst button{display:block;width:100%;margin-bottom:4px}.fst span{font-size:15px}
 .ftx{white-space:pre-wrap;overflow-wrap:anywhere;font:16px/1.8 var(--sans);margin:0}
 .kitbar{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;margin:0 0 16px;padding:12px 14px;background:var(--paper);border:1px solid var(--line);border-left:6px solid var(--red)}.kitbar>b{align-self:center;margin-right:8px}.kitbar button{text-align:left;padding:8px 14px;flex:1 1 150px;line-height:1.45}.kitbar strong{display:block;color:var(--green-d)}.kitbar span{font-size:14px;color:var(--soft)}
@@ -337,7 +338,7 @@ async function addFiles(files){
  say('');save();render()}
 /* 給 AI 的照片：全圖，加上攤開兩頁時的右半、左半放大圖（加深字跡，重疊一小段） */
 async function shots(p){
- let bl=await getImg(p.id);if(!bl)throw new Fatal(`照片「${p.name}」已不在瀏覽器裡，請刪除後重新上傳。`);
+ let bl=await getImg(p.id);if(!bl)throw new Fatal(`照片「${p.name}」已不在瀏覽器裡，請移除後重新上傳。`);
  const crop=async(src,x,w,side)=>{const c=document.createElement('canvas'),H=src.height,k=Math.min(1,side/Math.max(w,H));c.width=Math.round(w*k);c.height=Math.round(H*k);const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(src,x,0,w,H,0,0,c.width,c.height);g.fillStyle='#000';for(const m of p.masks)g.fillRect((m[0]*src.width-x)*k,m[1]*H*k,m[2]*src.width*k,m[3]*H*k);return c.toDataURL('image/jpeg',.82).split(',')[1]};
  const b=await createImageBitmap(bl),out=[['全圖',await crop(b,0,b.width,2200)]],wide=b.width>b.height*1.15;b.close();
  if(wide){let e=null;try{const u=await enhance(p);if(u)e=await createImageBitmap(await(await fetch(u)).blob())}catch{}
@@ -504,7 +505,7 @@ const needGrade=s=>!!textOf(s)&&(!s.result);
 /* 沒有姓名時，用第幾位和開頭幾個字來分辨 */
 const labelX=s=>s.name||s.seat?label(s):`未具名（第 ${S.students.indexOf(s)+1} 位，「${[...textOf(s).replace(/\s/g,'')].slice(0,8).join('')}…」）`;
 const label=s=>[s.seat,s.name||'未具名'].filter(Boolean).join(' ');
-const missing=()=>roster().filter(r=>!S.students.some(s=>r.name&&s.name===r.name||r.seat&&s.seat===r.seat));
+const missing=()=>roster().filter(r=>![...S.students,...(S.out||[]).map(x=>x.s).filter(Boolean)].some(s=>r.name&&s.name===r.name||r.seat&&s.seat===r.seat));
 
 /* ========== 第三段：批改（只送代號與內文，不送姓名座號） ========== */
 function gradeSchema(){const X=EN()?5:6,d=k=>({type:'integer',minimum:1,maximum:X,description:(EN()?{立意取材:'內容',結構組織:'組織',遣詞造句:'文法句構'}[k]||'字彙拼字':WS()?{立意取材:'內容理解',結構組織:'回答完整',遣詞造句:'文字表達'}[k]||'圖文創意':k)+'，1 到 '+X});
@@ -597,7 +598,7 @@ async function start(only){
   else if(e instanceof Fatal)notice={err:1,t:e.message};
   else{console.error(e);notice={err:1,t:'程式發生錯誤：'+(e.message||e)}}
  }finally{run=null;dockSub='';say('',null);await saveNow();render();if(V)drawV()}}
-async function wipe(rend=true){if(db){await dbDo('img','readwrite',o=>o.clear());await dbDo('kv','readwrite',o=>o.clear())}for(const u of URLS.values())URL.revokeObjectURL(u);URLS.clear();MEM.clear();for(const k of[...ENH.keys()])dropEnh(k);S={...S,view:1,pages:[],students:[],cur:'all',demo:false,web:null,kit:null};if(S.src?.pics?.length){S.src.pics=[];if(!S.src.text)S.src.files=[]}GF.clear();if(rend){notice=null;save();render()}}
+async function wipe(rend=true){if(db){await dbDo('img','readwrite',o=>o.clear());await dbDo('kv','readwrite',o=>o.clear())}for(const u of URLS.values())URL.revokeObjectURL(u);URLS.clear();MEM.clear();for(const k of[...ENH.keys()])dropEnh(k);S={...S,view:1,pages:[],students:[],cur:'all',demo:false,web:null,kit:null,out:[]};if(S.src?.pics?.length){S.src.pics=[];if(!S.src.text)S.src.files=[]}GF.clear();if(rend){notice=null;save();render()}}
 
 /* ========== 文字稿：Google 文件、Word、純文字（切分在本機完成，不用 AI 額度） ========== */
 const HAN='\\p{Script=Han}',SUR='陳林黃張李王吳劉蔡楊許鄭謝洪郭邱曾廖賴徐周葉蘇莊呂江何蕭羅高潘簡朱鍾彭游詹胡施沈余盧梁趙顏柯翁魏孫戴范方宋鄧杜傅侯曹薛丁卓馬阮董唐温溫藍石蔣田康鄒白涂尤巫歐韓龔嚴袁黎程倪夏童邵柳錢陸連汪姚馮湯姜紀古伍鄔向官金俞錡管辛商溥湛利';
@@ -773,7 +774,7 @@ async function prep(g){
  else{if(!g.sent||!g.snap)g.snap=it.map(s=>hash(textOf(s)));f.prompt=`【第 ${g.no} 組】${WS()?'批改學習單':'批改作文'}，共 ${it.length} 篇\n\n`+gradeSys()+srcRule()+gradeFmt(g.b)+'\n\n以下是學生的作品\n\n'+gradeText(it)}
  f.ready=true}catch(e){f.err=e.message}}
 /* 在照片上方加一條編號，遮住的姓名也一併塗黑 */
-async function stamp(p,tx,tag){const bl=await getImg(p.id);if(!bl)throw new Error(`照片「${p.name}」已不在瀏覽器裡，請刪除後重新加入。`);
+async function stamp(p,tx,tag){const bl=await getImg(p.id);if(!bl)throw new Error(`照片「${p.name}」已不在瀏覽器裡，請移除後重新加入。`);
  const b=await createImageBitmap(bl),W=b.width,H=b.height,wide=W>H*1.15,hw=Math.round(W*.55),out=[];
  /* 攤開的兩頁分成右半和左半，每張能分到的解析度才夠。英文和學習單可能橫跨整張，另外附全圖 */
  const cut=wide?[...(EN()||WS()?[['全圖',0,W]]:[]),['右半',W-hw,hw],['左半',0,hw]]:[['',0,W]];
@@ -848,7 +849,7 @@ const wState=g=>g.done?['ok',`已收回 ${g.got} ${g.k==='ocr'?'頁':g.k==='src'
 function rowH(g){const v=SVC[g.svc],f=GF.get(g.b),src=g.k==='src',o=g.k==='ocr'||src&&!!f?.files?.length,it=gItems(g).filter(Boolean),[c,st]=wState(g),dis=f?.ready?'':' disabled',pdf=g.pdf,fl=pdf?'PDF':src?'資料':`${f?.files?.length||''} 張圖片`;
  const ix=it.map(p=>S.pages.indexOf(p)+1),run_=ix.every((n,i)=>!i||n===ix[i-1]+1),what=src?'對照資料：整理重點清單':o?(it.length===1?`第 ${ix[0]} 頁`:run_?`第 ${ix[0]} 到 ${ix.at(-1)} 頁`:`第 ${ix.join('、')} 頁`):`${it.length} 位學生`;
  return`<div class="gno" style="background:${GCOL[(g.no-1)%8]}"><b>${g.no}</b><span>組</span></div>
- <div class="gwhat"><b>${what}</b>${g.of?`<span class="soft">　補第 ${g.of} 組</span>`:g.force?'<span class="soft">　重做</span>':''}${src?`<div class="soft">${esc(it[0].files.join('、')||'貼上的文字')}</div>`:o?`<div class="mini">${it.map(p=>`<img src="${URLS.get(p.id)||''}" alt="${esc(p.name)}" title="${esc(p.name)}">`).join('')}</div>`:`<div class="soft">${it.map(s=>esc(labelX(s))).join('、')}</div>`}</div>
+ <div class="gwhat"><b>${what}</b>${g.of?`<span class="soft">　補第 ${g.of} 組</span>`:g.force?'<span class="soft">　重做</span>':''}${src?`<div class="soft">${esc(it[0].files.join('、')||'貼上的文字')}</div>`:o?`<div class="mini">${it.map(p=>`<img src="${URLS.get(p.id)||''}" alt="${esc(p.name)}" title="${esc(p.name)}">`).join('')}</div>`:`<div class="soft">${it.map(s=>esc(labelX(s))).join('、')}</div>`}${!g.done&&g.k==='ocr'&&it.length&&it.every(p=>!p.ocr)?`<button class="link danger" data-act="outgrp" data-b="${g.b}">不辨識，移除這 ${it.length} 頁</button>`:''}</div>
  ${g.done?`<div></div><div></div>`:`<div class="gsend">${f?.err?`<p class="danger" style="margin:0 0 6px">${esc(f.err)}</p><button data-act="wdel" data-b="${g.b}">移除這組</button>`:`<button class="${g.sent?'':'primary'}" data-act="wgo" data-b="${g.b}" data-w="all"${dis}>${f?.ready?(o?`複製提示詞、下載 ${fl}、開新分頁`:'複製提示詞、開新分頁'):'準備中…'}</button>
  <div class="row small"><button class="link" data-act="wgo" data-b="${g.b}" data-w="copy"${dis}>只複製提示詞</button>${o?`<button class="link" data-act="wgo" data-b="${g.b}" data-w="file"${dis}>只下載 ${fl}</button>`:''}<button class="link" data-act="wgo" data-b="${g.b}" data-w="open"${dis}>只開 ${v.n}</button></div>
  ${o&&f?.ready?`<div class="soft">附件：${esc(pdf||src?f.files.map(x=>x[1]).join('、'):`檔名「第${g.no}組」開頭的 ${f.files.length} 張圖片`)}</div>`:''}<details><summary class="soft">看提示詞</summary><textarea readonly rows="7">${esc(f?.prompt||'')}</textarea></details>`}</div>
@@ -870,7 +871,7 @@ const sel=(k,o,v=S.set[k])=>`<select data-set="${k}">${o.map(([a,b])=>`<option v
 const fld=(t,h)=>`<label class="field"><span>${t}</span>${h}</label>`;
 const thumb=p=>`<button class="thumb" data-act="view" data-id="${p.id}" title="${esc(p.name)}"><span class="im">${p.txt?`<span class="tx">${esc([...p.ocr.text].slice(0,70).join(''))}</span>`:`<span class="fit"><img src="${URLS.get(p.id)||''}" alt="${esc(p.name)}" loading="lazy">${maskH(p)}</span>`}</span><span class="cap">${p.ocr?'':'未辨識 '}${esc(p.name)}</span>${p.ocr&&!p.txt?`<span class="cap hd${p.ocr.bad?' bad':''}">${p.ocr.title?`〈${esc(p.ocr.title)}〉`:''}${esc([...p.ocr.text.replace(/\s/g,EN()?' ':'')].slice(0,EN()?28:16).join(''))||'（沒有文字）'}</span>`:''}</button>`;
 const maskH=p=>p.masks.map(m=>`<i class="mask" style="left:${m[0]*100}%;top:${m[1]*100}%;width:${m[2]*100}%;height:${m[3]*100}%"></i>`).join('');
-const noticeH=()=>notice?`<div class="note${notice.err?' err':''}" role="alert">${esc(notice.t)}${notice.sw?` <button data-act="switch">改用 ${esc(notice.sw.m)} 繼續（較快，但品質較低）</button>`:''}</div>`:'';
+const noticeH=()=>notice?`<div class="note${notice.err?' err':''}" role="alert">${esc(notice.t)}${notice.sw?` <button data-act="switch">改用 ${esc(notice.sw.m)} 繼續（較快，但品質較低）</button>`:''}${outBtn()}</div>`:'';
 function startLabel(){const p=plan();if(S.pages.some(x=>x.ocr)&&(p.P||p.G))return p.P?'繼續':'開始批改';return p.P?'開始批改全班':'都批改好了'}
 function quotaH(){const p=plan();if(!p.P&&!p.G)return'';if(S.set.via==='web')return`<div class="soft" style="margin:0 0 12px">大約分成 ${webLeft()} 組，可以同時開好幾個分頁一起做。</div>`;
  const L=[['辨識','ocr',p.oc],['評語','grade',p.gc]].filter(x=>x[2]),main=r=>chain(r).filter(m=>!isLite(m)||m===S.set[r+'Model']),left=r=>main(r).reduce((t,m)=>t+leftOf(m),0);
@@ -918,15 +919,15 @@ function gradeBox(){const{P,G}=webTodo();if(run||S.demo||!P.length&&!G.length)re
  return`<div class="sheet gbox"><h2>${P.length?`還有 ${P.length} 頁沒有辨識${G.length?`，${G.length} 位沒有批改`:''}`:`還有 ${G.length} 位沒有批改`}</h2>
  <div class="two"><label class="check"><input type="radio" name="via" value="web"${web?' checked':''}><span><b>用 Gemini 或 ChatGPT 網頁版</b><br><span class="soft">不用金鑰。自動分組，可以同時開好幾個分頁。</span></span></label><label class="check"><input type="radio" name="via" value="api"${web?'':' checked'}><span><b>自動批改</b><br><span class="soft">${KEY?'用已填好的 Gemini 金鑰，按一次做完全班。':'需要 Gemini 金鑰，請先到第一步貼上。'}</span></span></label></div>
  ${web?`<div class="two">${fld('使用哪一個',sel('svc',Object.entries(SVC).map(([k,x])=>[k,x.n])))}${fld('批改時怎麼分組',perSel())}</div>`:''}
- <div class="row"><button class="primary" data-act="start">${web?(open?`回到分組表格，還有 ${open} 組`:P.length?'開始，列出分組表格':`開始批改，分成 ${webLeft()} 組`):startLabel()}</button>${web&&!P.length?'<span class="soft">作文文字已經包在提示詞裡，不用再上傳照片。</span>':''}</div></div>`}
+ <div class="row"><button class="primary" data-act="start">${web?(open?`回到分組表格，還有 ${open} 組`:P.length?'開始，列出分組表格':`開始批改，分成 ${webLeft()} 組`):startLabel()}</button>${web&&!P.length?'<span class="soft">作文文字已經包在提示詞裡，不用再上傳照片。</span>':''}${skipBtn(P)}</div></div>`}
 function v2(){
- if(!S.students.length)return noticeH()+`<div class="sheet"><p>辨識完成後，這裡會列出每位學生和他的稿紙。</p><button data-act="go" data-v="1">回到第一步</button></div>`;
+ if(!S.students.length)return noticeH()+(S.pages.some(p=>p.ocr)?gradeBox():'')+`<div class="sheet"><p>辨識完成後，這裡會列出每位學生和他的稿紙。</p><button data-act="go" data-v="1">回到第一步</button></div>`+outBox();
  const ms=missing(),un=S.pages.filter(p=>!p.ocr&&!stu(p.sid)).length;
  return noticeH()+`<div class="row" style="margin-bottom:14px"><h2 style="margin:0 auto 0 0">${S.students.length} 位學生，${S.pages.length} 頁</h2></div>
  ${ms.length?`<div class="note">名單上還有 ${ms.length} 位沒有找到作品：${ms.map(r=>esc([r.seat,r.name].filter(Boolean).join(' '))).join('、')}</div>`:''}${srcStep2()}${gradeBox()}
- <div class="row" style="margin-bottom:10px"><span class="soft" style="margin-right:auto">按住縮圖拖曳，可以調整頁面順序，或移到另一位學生。點一下可以看大圖、改字。</span>${UNDO?'<button data-act="undo">復原剛才的移動</button>':''}</div>${un?`<div class="st" data-un="1"><div><b>還沒辨識的 ${un} 頁</b><p class="soft" style="margin:4px 0 0">辨識後會自動分組，也可以先拖到正確的學生。</p></div><div class="thumbs sortable">${S.pages.filter(p=>!p.ocr&&!stu(p.sid)).map(thumb).join('')}</div></div>`:''}`+S.students.map((s,k)=>`<div class="st${s.flags.length?' flag':''}" data-sid="${s.id}"><div><div class="ids"><input aria-label="座號" data-stu="${s.id}" data-k="seat" value="${esc(s.seat)}" placeholder="座號"><input aria-label="姓名" data-stu="${s.id}" data-k="name" value="${esc(s.name)}" placeholder="姓名"></div>
- ${s.flags.length?`<ul class="flags">${s.flags.map(f=>`<li>${esc(f)}</li>`).join('')}</ul><button data-act="clear" data-id="${s.id}">確認無誤</button>`:''}${k?` <button data-act="merge" data-id="${s.id}"${run?' disabled':''}>併入上一位</button>`:''}
- <p class="soft" style="margin:8px 0 0">${S.set.topic||WS()||!titlePg(s)?esc(titleOf(s)||'沒有題目'):`<input class="ttl${titleOf(s)?'':' miss'}" aria-label="作文題目" data-title="${titlePg(s).id}" value="${esc(titleOf(s))}" placeholder="沒有讀到題目">`}<br>${countT(textOf(s))}${s.result?'，已批改':''}</p></div><div class="thumbs sortable">${s.pages.map(id=>thumb(pg(id))).join('')}</div></div>`).join('')+'<div class="newst">放在這裡，另成一位學生</div>'}
+ <div class="row" style="margin-bottom:10px"><span class="soft" style="margin-right:auto">按住縮圖拖曳，可以調整頁面順序，或移到另一位學生。點一下可以看大圖、改字。</span>${UNDO?'<button data-act="undo">復原剛才的移動</button>':''}</div>${un?`<div class="st" data-un="1"><div><b>還沒辨識的 ${un} 頁</b><p class="soft" style="margin:4px 0 0">辨識後會自動分組，也可以先拖到正確的學生。讀不出來或不需要的，可以移除。</p>${run?'':`<button data-act="outun" style="margin-top:8px">移除這 ${un} 頁</button>`}</div><div class="thumbs sortable">${S.pages.filter(p=>!p.ocr&&!stu(p.sid)).map(p=>`<div>${thumb(p)}${run?'':`<button class="link danger" data-act="outpage" data-id="${p.id}" aria-label="移除 ${esc(p.name)}">移除</button>`}</div>`).join('')}</div></div>`:''}`+S.students.map((s,k)=>`<div class="st${s.flags.length?' flag':''}" data-sid="${s.id}"><div><div class="ids"><input aria-label="座號" data-stu="${s.id}" data-k="seat" value="${esc(s.seat)}" placeholder="座號"><input aria-label="姓名" data-stu="${s.id}" data-k="name" value="${esc(s.name)}" placeholder="姓名"></div>
+ ${s.flags.length?`<ul class="flags">${s.flags.map(f=>`<li>${esc(f)}</li>`).join('')}</ul><button data-act="clear" data-id="${s.id}">確認無誤</button>`:''}${k?` <button data-act="merge" data-id="${s.id}"${run?' disabled':''}>併入上一位</button>`:''} <button class="link danger" data-act="outstu" data-id="${s.id}"${run?' disabled':''}>移除這件</button>
+ <p class="soft" style="margin:8px 0 0">${S.set.topic||WS()||!titlePg(s)?esc(titleOf(s)||'沒有題目'):`<input class="ttl${titleOf(s)?'':' miss'}" aria-label="作文題目" data-title="${titlePg(s).id}" value="${esc(titleOf(s))}" placeholder="沒有讀到題目">`}<br>${countT(textOf(s))}${s.result?'，已批改':''}</p></div><div class="thumbs sortable">${s.pages.map(id=>thumb(pg(id))).join('')}</div></div>`).join('')+'<div class="newst">放在這裡，另成一位學生</div>'+outBox()}
 /* 在原文上標記佳句與錯字 */
 function marks(s){const f=finder(textOf(s)),cls=f.cs.map(()=>null);for(const k of['note','good','ins','del','fix'])for(const m of marksOf(s)){if(m.k!==k)continue;const l=f.loc(m);if(!l)continue;for(let i=l[0];i<l[1];i++)if(f.cs[i]!=='\n')cls[i]={...(cls[i]||{}),[k]:m.v||1}}return{cs:f.cs,cls}}
 function manuscript(s){const{cs,cls}=marks(s);let h='<p>',i=0;while(i<cs.length){if(cs[i]==='\n'){h+='</p><p>';i++;continue}const c=cls[i];let j=i+1;while(j<cs.length&&cs[j]!=='\n'&&JSON.stringify(cls[j])===JSON.stringify(c))j++;let t=esc(cs.slice(i,j).join(''));if(!EN())t=t.replace(new RegExp(ZYS,'gu'),z=>`<span class="zc">${zyH(z)}</span>`);h+=!c?t:c.fix?`<mark title="應為「${esc(c.fix)}」">${t}</mark>`:`<span class="${Object.keys(c).join(' ')}" title="${esc([c.note,c.ins&&'後面加「'+c.ins+'」',c.del&&'刪去'].filter(Boolean).join('；'))}">${t}</span>`;i=j}return h+'</p>'}
@@ -940,15 +941,15 @@ function v3(){
  if(S.cur!=='all'&&!stu(S.cur))S.cur='all';
  return noticeH()+`<div class="row" style="margin-bottom:14px"><h2 style="margin:0 auto 0 0">已批改 ${G.length} / ${S.students.length} 位${S.demo?'（範例）':''}</h2>${S.students.some(stale)?`<button data-act="restale"${run?' disabled':''}>重新批改原文改過的 ${S.students.filter(stale).length} 位</button>`:''}<button class="primary" data-act="word"${G.length?'':' disabled'}>下載 Word 評語</button><button data-act="csv"${G.length?'':' disabled'}>下載成績表</button><button data-act="gz">${WS()?'原稿加評語列印':'稿紙列印'}</button><button data-act="print"${G.length?'':' disabled'}>列印評語</button></div>${kitH()}
  <div class="res"><div class="list"><button data-act="pick" data-id="all" aria-current="${S.cur==='all'}">全班總覽</button>${S.students.map(s=>`<button data-act="pick" data-id="${s.id}" aria-current="${S.cur===s.id}"><span>${esc(label(s))}${!s.name&&!s.seat?`<br><small>${esc([...(textOf(s)).replace(/\s/g,'')].slice(0,8).join(''))}…</small>`:''}</span><em>${stale(s)?'<span title="原文在批改後改過">＊</span>':''}${s.result?esc(scoreT(s.result)||'完成'):s.err?'失敗':'未批改'}</em></button>`).join('')}</div>
- <div>${S.cur==='all'?gradeBox()+overview(G):one(stu(S.cur))}</div></div>`}
+ <div>${S.cur==='all'?gradeBox()+overview(G):one(stu(S.cur))}${outBox()}</div></div>`}
 function typoStat(G){const m=new Map();for(const s of G)for(const t of s.result.typos){if(isZy(toks(t.wrong)[0]||''))continue;const k=t.wrong+'|'+t.right,o=m.get(k)||{...t,who:new Set()};o.who.add(s.id);m.set(k,o)}return[...m.values()].sort((a,b)=>b.who.size-a.who.size)}
 function overview(G){G.forEach(marksOf);if(!G.length)return webTodo().G.length||webTodo().P.length?'':'<div class="sheet">還沒有批改結果。</div>';
  const T=typoStat(G),avg=k=>(G.reduce((a,s)=>a+s.result[k],0)/G.length).toFixed(1),num=G.every(s=>['range','six','gsat'].includes(s.result.mode));
- return`<div class="sheet"><h2>成績</h2><div class="tw"><table><tr><th>學生</th><th>題目</th><th class="n">成績</th>${dimsOf(G[0].result).map(d=>`<th class="n">${d[1]}</th>`).join('')}<th class="n">錯別字</th></tr>${G.map(s=>`<tr><td><button class="link" data-act="pick" data-id="${s.id}">${esc(label(s))}</button></td><td>${esc(titleOf(s))}</td><td class="n">${esc(s.result.score??'')}</td>${DIM.map(d=>`<td class="n">${s.result[d[0]]}</td>`).join('')}<td class="n">${s.result.typos.length}</td></tr>`).join('')}<tr><th>全班平均</th><td></td><td class="n"><b>${num?(G.reduce((a,s)=>a+ +s.result.score,0)/G.length).toFixed(1):''}</b></td>${DIM.map(d=>`<td class="n"><b>${avg(d[0])}</b></td>`).join('')}<td></td></tr></table></div><p class="soft" style="margin-top:8px">四個向度各以 1 到 ${full5(G[0].result)} 分計，平均最低的向度，可以優先安排全班教學。</p></div>
+ return`<div class="sheet"><h2>成績</h2><div class="tw"><table><tr><th>學生</th><th>題目</th><th class="n">成績</th>${dimsOf(G[0].result).map(d=>`<th class="n">${d[1]}</th>`).join('')}<th class="n">錯別字</th><th></th></tr>${G.map(s=>`<tr><td><button class="link" data-act="pick" data-id="${s.id}">${esc(label(s))}</button></td><td>${esc(titleOf(s))}</td><td class="n">${esc(s.result.score??'')}</td>${DIM.map(d=>`<td class="n">${s.result[d[0]]}</td>`).join('')}<td class="n">${s.result.typos.length}</td><td><button class="link danger" data-act="outstu" data-id="${s.id}" aria-label="移除 ${esc(label(s))}"${run?' disabled':''}>移除</button></td></tr>`).join('')}<tr><th>全班平均</th><td></td><td class="n"><b>${num?(G.reduce((a,s)=>a+ +s.result.score,0)/G.length).toFixed(1):''}</b></td>${DIM.map(d=>`<td class="n"><b>${avg(d[0])}</b></td>`).join('')}<td></td><td></td></tr></table></div><p class="soft" style="margin-top:8px">四個向度各以 1 到 ${full5(G[0].result)} 分計，平均最低的向度，可以優先安排全班教學。</p></div>
  ${srcAll(G)}<div class="sheet"><h2>${EN()?'全班常見錯誤':'全班錯別字'}</h2>${T.length?`<div class="tw"><table><tr><th>寫成</th><th>應為</th><th class="n">人數</th><th>出現的地方</th></tr>${T.slice(0,40).map(t=>`<tr><td class="q x">${esc(t.wrong)}</td><td class="q ok">${esc(t.right)}</td><td class="n">${t.who.size}</td><td class="q">${esc(t.context)}</td></tr>`).join('')}</table></div>`:'<p>沒有找到錯別字。</p>'}</div>`}
 function one(s){marksOf(s);const r=s.result,t=textOf(s),chk=q=>inText(t,q)?'':' <span class="warn">原文找不到這句，請核對</span>';
  let h=`<div class="sheet"><div class="row" style="margin-bottom:12px">${r&&scoreT(r)?ed('score',r.score,'score'):''}<div style="margin-right:auto"><h2 style="margin:0">${esc(label(s))}</h2><span class="soft">${esc([titleOf(s)&&`〈${titleOf(s)}〉`,r?.genre,countT(t)].filter(Boolean).join('　'))}</span></div>
- ${r?`<button data-act="copy" data-id="${s.id}">複製評語</button>`:''}<button data-act="regrade" data-id="${s.id}"${run?' disabled':''}>${r?'重新批改':'批改這一篇'}</button></div>
+ ${r?`<button data-act="copy" data-id="${s.id}">複製評語</button>`:''}<button data-act="regrade" data-id="${s.id}"${run?' disabled':''}>${r?'重新批改':'批改這一篇'}</button><button class="danger" data-act="outstu" data-id="${s.id}"${run?' disabled':''}>移除這件作品</button></div>
  ${s.err?`<div class="note err">${esc(s.err)}</div>`:''}${stale(s)?'<div class="note">原文在批改後改過了，評語是依舊的原文寫的。需要的話請重新批改。</div>':''}
  <div class="ms${EN()?' en':WS()?' en ws':''}" tabindex="0" aria-label="學生原文"><div>${WS()?manuscript(s).replace(/<p>【題目】/g,'<p class="wq">').replace(/<p>【圖畫】/g,'<p class="wd">圖畫：').replace(/<p>【心智圖】(－*)/g,(_,d)=>`<p class="wm" style="margin-left:${d.length*1.6}em">${d?'└ ':''}`).replace(/<p>【(回答|勾選)】/g,'<p>'):manuscript(s)}</div></div><p class="soft" style="margin:8px 0 0">${WS()?'灰字是印刷的題目，斜體是 AI 對圖畫的描述。波浪線是佳句，紅框是錯別字，紅底線是短評。':EN()?'波浪線是佳句，紅框是要更正的地方，紅底線是旁批。':'旁邊加圈的是佳句，紅框是錯別字，紅線是眉批。'}點下面的稿紙，就能修改或新增紅筆批改。${s.pages.some(i=>!pg(i).txt)?'AI 有時會把字認錯，請對照原稿再確認。':''}</p><div class="thumbs">${s.pages.map(id=>thumb(pg(id))).join('')}</div>`;
  if(r)h+=`<div class="fb"><p class="soft" style="margin-top:18px">評語可以直接點選修改。</p>
@@ -1019,8 +1020,8 @@ function drawV(){const p=pg(V.id),i=S.pages.indexOf(p),o=p.ocr,s=stu(p.sid),b=ru
  ${o.doubts.length?`<div><b>請對照原稿確認</b> <span class="soft">點選可以跳到文字中的位置</span><ul class="flags">${o.doubts.map((d,k)=>`<li>${d.text?`<button class="link q" data-act="vjump" data-i="${k}">${esc(d.text)}</button>　`:''}${esc(d.note)}${d.alt?`<br>另一種讀法 <span class="q">${esc(d.alt)}</span> <button data-act="vswap" data-i="${k}">改用這個</button>`:''}</li>`).join('')}</ul></div>`:''}`
  :`<div class="row"><button data-act="ordp" data-d="-1"${i?b:' disabled'}>順序往前</button><button data-act="ordp" data-d="1"${i<S.pages.length-1?b:' disabled'}>順序往後</button><span class="soft">第 ${i+1} 張</span></div><p class="soft">還沒有辨識。</p>`}
  ${o&&s?redH(s,p):''}
- ${run?'<p class="soft" style="margin:0">批改進行中，旋轉、分組和刪除要等做完才能使用。</p>':''}
- <div class="row" style="margin-top:auto">${o&&!p.txt?`<button data-act="reocr"${b}>重新辨識這頁</button>`:''}${s?.result&&stale(s)?`<button data-act="vregrade"${b}>重新批改這位學生</button>`:''}<button class="danger" data-act="delp"${b}>刪除這頁</button></div></div></div>`;
+ ${run?'<p class="soft" style="margin:0">批改進行中，旋轉、分組和移除要等做完才能使用。</p>':''}
+ <div class="row" style="margin-top:auto">${o&&!p.txt?`<button data-act="reocr"${b}>重新辨識這頁</button>`:''}${s?.result&&stale(s)?`<button data-act="vregrade"${b}>重新批改這位學生</button>`:''}<button class="danger" data-act="delp"${b}>移除這頁</button></div></div></div>`;
  if(!p.txt&&$('#dlg').open)keep?place():fitV();
  if(ca){const t=$('#vtext');t.focus({preventScroll:true});t.setSelectionRange(ca[0],ca[1]);t.scrollTop=ca[2]}
  if(!p.txt)showEnh()}
@@ -1071,7 +1072,6 @@ const ACT={
  rot:async()=>{const p=pg(V.id),b=await createImageBitmap(await getImg(p.id)),o=await toJpeg(b,b.width,b.height,1);await putImg(p.id,o.blob);p.w=o.w;p.h=o.h;p.masks=[];dropEnh(p.id);save();V.shown=null;drawV()},
  ord:d=>{const a=stu(pg(V.id).sid).pages,i=a.indexOf(V.id),j=i+ +d.d;[a[i],a[j]]=[a[j],a[i]];save();drawV()},
  ordp:d=>{const a=S.pages,i=a.findIndex(p=>p.id===V.id),j=i+ +d.d;[a[i],a[j]]=[a[j],a[i]];save();drawV()},
- delp:async()=>{const p=pg(V.id);if(!confirm('要刪除這一頁嗎？'))return;const s=stu(p.sid);if(s)s.pages=s.pages.filter(x=>x!==p.id);S.pages=S.pages.filter(x=>x!==p);dropEmpty();await dbDo('img','readwrite',o=>o.delete(p.id));MEM.delete(p.id);dropEnh(p.id);save();$('#dlg').close()},
  reocr:async()=>{if(S.set.via==='web'){const p=pg(V.id);$('#dlg').close();notice=null;webBoard({k:'ocr',items:[p]});return}if(!KEY){alert('請先在第一步貼上 Gemini 金鑰。');return}const p=pg(V.id),id=p.id,keep=p.ocr;$('#dlg').close();run=new AbortController();say('重新辨識這一頁',null);render();
   try{hq=true;await ocrBatch([p],run.signal,1);if(p.ocr.lines&&S.set.reread!=='once'){say('再讀一次並比對',null);try{await ocrAgain([p],run.signal)}catch(e){if(!(e instanceof DayQuota||e instanceof Fatal))throw e}}notice={t:p.ocr.twice?'這一頁已讀兩次並比對。':'這一頁已重新辨識。'}}catch(e){if(!p.ocr?.text)p.ocr=keep;if(e instanceof FreeKey){S.set.tier='free'}notice={err:1,t:e instanceof FreeKey?'這組金鑰還是免費額度，已改回免費設定，請再試一次。':e instanceof DayQuota?`${e.model} 今天的免費額度用完了。`:e instanceof Stop?'已停止。':e.message}}finally{hq=false;run=null;dockSub='';save();render();if(pg(id))view(id)}}
 };
@@ -1161,7 +1161,7 @@ async function demo(){if(S.pages.length)return;S.demo=true;
 function fixOld(){const fresh=S.students.filter(s=>s.result&&!stale(s));for(const p of S.pages){const o=p.ocr;if(!o||p.txt)continue;o.text=fixP(o.text);if(o.raw!==undefined)o.raw=fixP(o.raw);o.doubts=o.doubts.map(d=>d.text?d:{...d,text:' '}).filter(d=>d.text===' '||realDoubt(d)).map(d=>({text:fixP(d.text).trim(),note:fixP(d.note)}))}
  for(const s of fresh)s.result.h=hash(textOf(s))}
 (async()=>{db=await openDB();
- try{const o=await dbDo('kv','readonly',s=>s.get('state'));if(o?.v===1){S={...S,...o,set:{...DEF,...o.set}};fixOld();for(const p of S.pages){const b=await dbDo('img','readonly',s=>s.get(p.id));if(b)URLS.set(p.id,URL.createObjectURL(b))}}}catch{}
+ try{const o=await dbDo('kv','readonly',s=>s.get('state'));if(o?.v===1){S={...S,...o,set:{...DEF,...o.set}};fixOld();for(const p of[...S.pages,...(S.out||[]).flatMap(r=>r.P.map(x=>x.p))]){const b=await dbDo('img','readonly',s=>s.get(p.id));if(b)URLS.set(p.id,URL.createObjectURL(b))}}}catch{}
  if(SRCOPEN&&!S.pages.length){S.set.lang='ws';if(S.view===4)S.view=1}
  KEY=ls.get('aji-key')||'';if(!db)notice={err:1,t:'這個瀏覽器不能儲存進度（可能是無痕模式）。關閉網頁後資料會消失，請做完就下載。'};
  else if(S.view===4){webBoard();return}
@@ -2028,6 +2028,35 @@ function posterTab(se,tx){const k=kS(),A=posterData(),L=A.filter(x=>x.on),d=pDim
  return{set,n:L.length,pv:P.map(v=>pBox(v,d,cut)).join('')||'<div class="sheet">請在左邊勾選同學。</div>'}}
 Object.assign(ACT,{pshow:()=>show(0,posters()),ppng:async()=>{const P=posters(),d=pDim(),tv=kS().psize==='tv';try{for(let i=0;i<P.length;i++)dl(await posterPng(P[i],d,tv?3840:5000),fname('優點海報'+(P.length>1?i+1:''),'png'))}catch{alert('這個瀏覽器無法存成圖片，請改用列印，目的地選「另存為 PDF」。')}}});
 document.addEventListener('change',e=>{const t=e.target,id=t.dataset?.pstar;if(!KT||!id)return;const D=kD();D.star||={};if(t.value.trim()){D.star[id]=t.value.trim();if(!fCare(stu(id)))D.sel['p'+id]=true}else delete D.star[id];save();drawKT()});
+
+/* ========== 移除作品：先收起來，不影響批改和成品，需要時可以放回 ========== */
+const outs=()=>S.out||=[];
+/* 內容變了以後，讓分組表格和學生分組跟上 */
+function outSync(){UNDO=null;if(S.web){S.web.gs=S.web.gs.filter(g=>g.done||g.k==='src'||gItems(g).every(Boolean)||g.sent&&gItems(g).some(Boolean));if(!wOpen().length&&S.view!==4)S.web=null}
+ if(!webTodo().P.length&&S.pages.some(p=>p.ocr&&!stu(p.sid)))group();if(S.cur!=='all'&&!stu(S.cur))S.cur='all'}
+const outRec=(P,x)=>({id:uid(),P:P.map(p=>({p,i:S.pages.indexOf(p),j:stu(p.sid)?.pages.indexOf(p.id)??0})),...x});
+function outStu(s){const P=s.pages.map(pg).filter(Boolean),r=outRec(P,{s,k:S.students.indexOf(s),n:labelX(s)});S.students=S.students.filter(x=>x!==s);S.pages=S.pages.filter(p=>!P.includes(p));outs().push(r);return r}
+/* 某位學生的頁全部移除時，連同評語一起收起來 */
+function outPages(P){const ids=new Set(P.map(p=>p.id)),R=[];for(const s of[...S.students])if(s.pages.length&&s.pages.every(i=>ids.has(i)))R.push(outStu(s));
+ const L=P.filter(p=>S.pages.includes(p));if(L.length){const r=outRec(L,{n:L.length===1?`${stu(L[0].sid)?label(stu(L[0].sid))+' 的一頁：':L[0].ocr?'':'沒辨識的一頁：'}${L[0].name}`:`沒辨識的 ${L.length} 頁`});for(const p of L){const s=stu(p.sid);if(s)s.pages=s.pages.filter(x=>x!==p.id)}S.pages=S.pages.filter(p=>!L.includes(p));outs().push(r);R.push(r)}return R}
+function putBack(r){S.out=outs().filter(x=>x!==r);if(r.s)S.students.splice(clamp(r.k,0,S.students.length),0,r.s);
+ for(const{p,i,j}of[...r.P].sort((a,b)=>a.i-b.i)){S.pages.splice(clamp(i,0,S.pages.length),0,p);const s=stu(p.sid);if(!s)delete p.sid;else if(!s.pages.includes(p.id))s.pages.splice(clamp(j,0,s.pages.length),0,p.id)}}
+const outEnd=(R,t)=>{outSync();notice={t,out:R.map(r=>r.id)};save();const y=scrollY;render();scrollTo(0,Math.min(y,document.documentElement.scrollHeight))};
+const outBtn=()=>{const L=(notice?.out||[]).filter(i=>outs().some(r=>r.id===i));return L.length?` <button data-act="putback" data-id="${L.join()}">放回</button>`:''};
+const outBox=()=>outs().length?`<details class="sheet outb"><summary>已移除的作品（${outs().length}）</summary><p class="soft">不會批改，也不會出現在成績表、列印和教學素材裡。照片還留在這個瀏覽器，隨時可以放回。</p><ul>${outs().map(r=>`<li><div class="mini">${r.P.slice(0,4).map(({p})=>p.txt?'':`<img src="${URLS.get(p.id)||''}" alt="">`).join('')}</div><span>${esc(r.n)}${r.s?`<br><small>${r.P.length} 頁${r.s.result?'，評語一起保留':''}</small>`:''}</span><button data-act="putback" data-id="${r.id}"${run?' disabled':''}>放回</button></li>`).join('')}</ul><button class="link danger" data-act="outclear">永久刪除這些作品</button></details>`:'';
+/* 移除沒辨識的頁，直接進批改結果 */
+const skipBtn=P=>P.length&&S.pages.some(p=>p.ocr)?`<button data-act="outun" data-go="1">移除沒辨識的 ${P.length} 頁，直接批改</button>`:'';
+Object.assign(ACT,{
+ outstu:d=>{const s=stu(d.id);if(run||!s)return;const n=labelX(s);outEnd([outStu(s)],`已移除 ${n}${s.result?'，評語也一起收起來了':''}。`)},
+ outpage:d=>{const p=pg(d.id);if(run||!p)return;outEnd(outPages([p]),`已移除「${p.name}」。`)},
+ outun:d=>{if(run)return;const P=webTodo().P.filter(p=>d.go||!stu(p.sid)),n=P.length,R=outPages(P);if(d.go){S.view=3;S.cur='all'}outEnd(R,`已移除沒辨識的 ${n} 頁。${webTodo().G.length&&d.go?'現在可以批改了。':''}`);if(d.go)scrollTo(0,0)},
+ delp:()=>{const p=pg(V.id);if(run||!p)return;const R=outPages([p]);outSync();notice={t:`已移除「${p.name}」${R[0]?.s?.result?'，這位學生的評語也一起收起來了':''}。`,out:R.map(r=>r.id)};save();$('#dlg').close()},
+ /* 分組表格裡整組讀不出來時 */
+ outgrp:d=>{const g=grp(d.b);if(run||!g)return;const P=gItems(g).filter(p=>p&&!p.ocr),R=outPages(P);S.web.gs=S.web.gs.filter(x=>x!==g);GF.delete(g.b);outSync();
+  if(!wOpen().length){if(!webTodo().G.length&&!S.students.length){S.web=null;S.view=2;notice={t:`已移除 ${P.length} 頁。`,out:R.map(r=>r.id)};save();return render()}webEnd(false);notice={t:`已移除讀不出來的 ${P.length} 頁。${notice?.t||''}`,out:R.map(r=>r.id)};save();return render()}
+  notice={t:`已移除第 ${g.no} 組的 ${P.length} 頁。`,out:R.map(r=>r.id)};save();render();prepAll()},
+ putback:d=>{if(run)return;const L=d.id.split(',').map(i=>outs().find(r=>r.id===i)).filter(Boolean).reverse();if(!L.length)return;L.forEach(putBack);outSync();if(S.view===4&&S.web)webBoard();outEnd([],'已放回。')},
+ outclear:async()=>{if(!confirm('要永久刪除這些作品的照片和評語嗎？刪除後無法復原。'))return;const P=outs().flatMap(r=>r.P.map(x=>x.p));S.out=[];notice=null;save();render();for(const p of P){await dbDo('img','readwrite',o=>o.delete(p.id));MEM.delete(p.id);dropEnh(p.id);const u=URLS.get(p.id);if(u)URL.revokeObjectURL(u);URLS.delete(p.id)}}});
 </script>
 </body>
 </html>
