@@ -190,7 +190,7 @@ const OPT={
  greet:[['dear','親愛的〇〇同學：'],['name','〇〇：'],['none','不加稱呼']],
  tier:[['free','免費額度'],['paid','已綁定付款（Paid）']]
 };
-const DEF={lang:'zh',fbl:'zh',via:'api',svc:'gemini',per:'auto',perp:'auto',att:'jpg',autoclip:true,tier:'free',remember:true,ocrModel:'gemini-3.8-flash',gradeModel:'gemini-4-hydrogen',topic:'',prompt:'',focus:'',roster:'',age:'auto',style:OPT.style[0][0],score:'range',min:60,max:99,genre:'auto',length:'full',greet:'dear',pause:true,join:true,relay:true,reread:'auto',bri:100,con:100,enh:true};
+const DEF={lang:'zh',fbl:'zh',via:'api',svc:'gemini',per:'auto',perp:'auto',att:'jpg',autoclip:true,tier:'free',remember:true,ocrModel:'gemini-3.8-flash',gradeModel:'gemini-4-hydrogen',topic:'',prompt:'',focus:'',roster:'',age:'auto',style:OPT.style[0][0],score:'range',min:60,max:99,genre:'auto',length:'full',greet:'dear',pause:true,join:true,joinw:false,relay:true,reread:'auto',bri:100,con:100,enh:true};
 let S={v:1,view:1,set:{...DEF},pages:[],students:[],cur:'all',demo:false};
 let KEY='',MODELS=[DEF.ocrModel,DEF.gradeModel,'gemini-3.6-flash',...LITE],keyMsg='',notice=null,run=null;
 const URLS=new Map();
@@ -870,7 +870,7 @@ function v4(){
  return`${noticeH()}<div class="row" style="margin-bottom:6px"><h2 style="margin:0 auto 0 0">${oc&&wOpen().some(g=>g.k==='src')?'整理對照資料、讀出照片的文字':oc?'讀出照片的文字':o?'整理對照資料':jn?'核對前後頁的銜接':'批改作文'}　<span class="soft">已收回 ${done} / ${gs.length} 組</span></h2><label class="row soft" style="flex-wrap:nowrap;white-space:nowrap">分組 ${o?perpSel():perSel()}</label>${o&&S.set.svc!=='chatgpt'?`<label class="row soft" style="flex-wrap:nowrap;white-space:nowrap">附件 ${attSel()}</label>`:''}<label class="row soft" style="flex-wrap:nowrap;white-space:nowrap">使用 ${sel('svc',Object.entries(SVC).map(([k,x])=>[k,x.n]))}</label></div>
  <ol class="how"><li>每一組按綠色按鈕，會開一個新分頁。貼上提示詞（Ctrl+V）${o?`，加入<b>同一組</b>的${isPdf()||+S.set.perp>5?' PDF':'所有圖片（可以全選後一起拖進去）'}`:''}，然後送出。</li><li>不用等它答完，可以接著送下一組。一次開 3 到 4 個分頁比較順。</li><li>答完後，按程式碼區塊的「複製」，再回到這裡讀取。<b>貼在哪一格都可以</b>，會自動放到正確的組。</li></ol>
  ${wMsg&&!(wMsg.err&&wMsg.b&&grp(wMsg.b)&&!grp(wMsg.b).done)?`<div class="note${wMsg.err?' err':''}" role="alert">${esc(wMsg.t)}</div>`:''}
- <div class="row" style="margin:0 0 12px"><button class="primary" data-act="wpaste">讀取剪貼簿裡的回答</button><label class="check" style="margin:0"><input type="checkbox" data-set="autoclip"${S.set.autoclip?' checked':''}><span>切回這一頁時自動讀取</span></label></div>${wAuto()}
+ <div class="row" style="margin:0 0 12px"><button class="primary" data-act="wpaste">讀取剪貼簿裡的回答</button><label class="check" style="margin:0"><input type="checkbox" data-set="autoclip"${S.set.autoclip?' checked':''}><span>切回這一頁時自動讀取</span></label></div>${wAuto()}${joinHint()}
  <div class="board"><div class="grow ghead"><div>組別</div><div>內容</div><div>送給 ${v.n}</div><div>貼回回答</div><div>狀態</div></div>${[...gs].sort((a,b)=>!!(b.force&&!b.done)-!!(a.force&&!a.done)).map(g=>`<div class="grow${g.done?' done':''}" data-row="${g.b}">${rowH(g)}</div>`).join('')}</div>
  <p class="soft" style="margin-top:12px">進度會自動存檔，可以隨時離開，下次按「開始」接著做。${o?'每一頁左上角都印了組別和代碼，附件放錯時會提醒您。':'提示詞裡不含抬頭的姓名和座號。'}${S.set.svc==='gemini'?'請選能力較強的思考模型，效果較好。':''}個人帳號的對話可能被用來改進 AI，也可能有人工審閱，請先遮住照片上的姓名；學校的教育版帳號保護較完整。</p>`}
 
@@ -917,7 +917,7 @@ function v1(){const s=S.set,n=S.pages.length;
  ${fld('全班名單（選填，只留在這台電腦）',`<textarea data-set="roster" rows="4" placeholder="1 王小明&#10;2 李小華">${esc(s.roster)}</textarea>`)}
  <p class="soft">有名單就能校正認錯的姓名，並找出誰沒交。</p>
  <label class="check"><input type="checkbox" data-set="pause"${s.pause?' checked':''}><span>分組有疑慮時，先停下來讓我確認<br><small class="soft">取消勾選後，照片讀完就直接進入批改，中途不停</small></span></label>
- <label class="check"><input type="checkbox" data-set="join"${s.join?' checked':''}><span>照片讀完後，用 AI 核對前後頁的銜接<br><small class="soft">有些頁沒寫姓名時才會做，網頁版要多貼一次文字</small></span></label></div>
+ <label class="check"><input type="checkbox" data-set="${s.via==='web'?'joinw':'join'}"${s[s.via==='web'?'joinw':'join']?' checked':''}><span>照片讀完後，自動用 AI 核對前後頁的銜接（選做）<br><small class="soft">有些頁沒寫姓名時才會做，打字的檔案不需要。${s.via==='web'?'會多一組，要多貼一次文字':'不用多按按鈕'}</small></span></label></div>
  </div></div>`}
 const mo=v=>[...new Set([v,...MODELS])].map(m=>[m,m]);
 /* 第二、三步都能直接選批改方式並開始 */
@@ -2172,7 +2172,7 @@ const jPool=()=>WS()?[]:S.pages.filter(p=>p.ocr?.text&&!p.txt&&!jLock(stu(p.sid)
 /* 這一頁歸給誰，只能靠猜：沒有姓名座號，又不是清楚的作文開頭 */
 const jGuess=p=>!jKey(p)&&(!p.ocr.first||!p.ocr.title&&!S.set.topic);
 const jCan=()=>{const L=jPool();return L.length>1&&L.some(p=>!p.ocr.first||!jKey(p))};
-const needJoin=()=>{const L=jPool();return!!S.set.join&&L.length>1&&L.some(p=>!p.jd&&jGuess(p))};
+const needJoin=()=>{const L=jPool();return!!S.set[S.set.via==='web'?'joinw':'join']&&L.length>1&&L.some(p=>!p.jd&&jGuess(p))};
 const jDone=()=>jPool().forEach(p=>p.jd=1);
 const EOS=/[。！？!?.…」』”"）)]$/;
 const jInd=p=>/^[＿\u3000]/.test(p.ocr.lines?.[0]?.t||'');
@@ -2254,7 +2254,9 @@ function applyJoin(essays,L){
 function joinGroup(nk){const L=jPool();L.forEach(ptag);const ids=L.map(p=>p.id);S.web.gs.push({b:hash('join'+ids.join()+uid()),k:'join',ids,no:Math.max(0,...S.web.gs.map(g=>g.no))+1,svc:S.set.svc,per:0,...(nk?{nk:1}:{})})}
 /* 接縫預覽：每兩頁之間，上一頁最後幾個字和下一頁最前幾個字 */
 const seam=s=>{const P=s.pages.map(pg).filter(p=>p?.ocr?.text&&!p.txt);if(P.length<2||WS())return'';const n=EN()?28:12;return`<ul class="seam">${P.slice(1).map((p,i)=>`<li><span class="soft">第 ${i+1} 頁接第 ${i+2} 頁</span>　…${esc([...P[i].ocr.text.trim()].slice(-n).join(''))}<b>${p.ocr.cont?'｜':'¶'}</b>${esc([...p.ocr.text.trim()].slice(0,n).join(''))}…</li>`).join('')}</ul>`};
-const joinBtn=()=>jCan()&&!run&&!S.pages.some(p=>!p.ocr)?`<button data-act="join">用 AI 核對前後頁的銜接</button>`:'';
+const joinBtn=()=>jCan()&&!run&&!S.pages.some(p=>!p.ocr)?`<button data-act="join">用 AI 核對前後頁的銜接（選做）</button>`:'';
+/* 批改表格上方的提醒：想核對才按，不影響直接批改 */
+const joinHint=()=>{const n=jPool().filter(p=>!p.jd&&jGuess(p)).length;return S.web&&n&&!S.pages.some(p=>!p.ocr)&&S.web.gs.every(g=>g.k==='grade'&&!g.sent&&!g.done)?`<p class="soft" style="margin:0 0 12px">有 ${n} 頁沒寫姓名，是照拍照順序接的。照順序拍的話，可以直接批改。不放心的話，<button class="link" data-act="go" data-v="2">看一下每頁的接縫</button>，或 <button class="link" data-act="join">用 AI 核對前後頁的銜接</button>。</p>`:''};
 Object.assign(ACT,{jskip:()=>{jDone();S.web.gs=S.web.gs.filter(g=>g.k!=='join');if(wOpen().length)return webBoard();S.web.gs.push({b:'x',k:'join',ids:[],no:0,done:true});webEnd(false)},
  join:async()=>{if(run)return;notice=null;
  if(S.set.via==='web'){S.web||={gs:[]};if(!S.web.gs.some(g=>g.k==='join'&&!g.done)){S.web.gs=S.web.gs.filter(g=>g.done||g.sent&&g.k!=='grade');joinGroup()}S.view=4;wMsg=null;save();render();scrollTo(0,0);return prepAll()}
