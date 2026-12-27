@@ -139,6 +139,7 @@ dialog::backdrop{background:#0b2016b8}
 .srcb{border:1px solid var(--line);border-left:5px solid var(--green);padding:8px 12px;margin:0 0 14px}.srcb>summary{font-weight:700;cursor:pointer}.srck{border-left:6px solid var(--amber)}.pts{list-style:none;padding:0;margin:8px 0 16px}.pts li{display:grid;grid-template-columns:128px 1fr;gap:12px;padding:8px 0;border-bottom:1px solid #e3ebe6;align-items:start}.pts button{padding:3px 8px;font-size:14px}.pts .s-ok button{color:var(--green);border-color:var(--green)}.pts .s-part button{color:var(--amber);border-color:var(--amber)}.pts .s-miss button{color:var(--red);border-color:var(--red)}.pbarx{display:flex;height:14px;background:#f3dcd8;margin-top:5px}.pbarx i{background:var(--green)}.pbarx .h{background:#8fc3a5}.ms.ws .wm{font-family:var(--kai)}@media(max-width:600px){.pts li{grid-template-columns:1fr;gap:4px}}
 .pstar li{padding:6px 0}.pstar li input:not([type=checkbox]),.pstar li select{margin-top:4px;width:100%}#show .stage.ps svg{width:100%;height:100%;display:block}#show.one .ctl [data-d],#show.one .ctl span{display:none}
 .outb{margin-top:16px}.outb summary{font-weight:700;cursor:pointer}.outb ul{list-style:none;padding:0;margin:8px 0}.outb li{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #e3ebe6}.outb li>span{margin-right:auto;overflow-wrap:anywhere}.outb li button{flex:none}
+.ffix{margin:0 0 12px}.ffix summary{font-weight:700;cursor:pointer}.ffix ol{padding-left:22px;margin:8px 0;font-size:15px}.ffix li{margin-bottom:8px}.ffix button{display:block;width:100%;margin-top:6px}
 .fst{padding-left:22px;margin:12px 0}.fst li{margin-bottom:12px}.fst button{display:block;width:100%;margin-bottom:4px}.fst span{font-size:15px}
 .ftx{white-space:pre-wrap;overflow-wrap:anywhere;font:16px/1.8 var(--sans);margin:0}
 .kitbar{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;margin:0 0 16px;padding:12px 14px;background:var(--paper);border:1px solid var(--line);border-left:6px solid var(--red)}.kitbar>b{align-self:center;margin-right:8px}.kitbar button{text-align:left;padding:8px 14px;flex:1 1 150px;line-height:1.45}.kitbar strong{display:block;color:var(--green-d)}.kitbar span{font-size:14px;color:var(--soft)}
@@ -1913,6 +1914,7 @@ function fGiven(s){const w=[...(s.name||'')];return isHan(w[0]||'')&&w.length>=3
 function fName(s,i){const n=kS().fname,no=`第 ${i+1} 位同學`;if(n==='seat')return s.seat?s.seat+' 號同學':no;if(n==='none'||!s.name)return no;return n==='full'?s.name:fGiven(s)}
 /* 依佳句的特色分場景。影片工具不聽長度的要求，但會照資料的場景走 */
 const FCAT=[['比喻和想像',/比喻|譬喻|彷彿|好似|如同|想像|擬人|創意|像[^，。]{1,12}(一樣|似的|般)|像(一|是)/],['對話和心情',/對話|心情|情感|感受|感動|難過|開心|溫暖|內心|真誠/],['動作和畫面',/動作|畫面|神情|表情|生動|觀察|細節|場景/],['感官描寫',/聲音|聽|氣味|香|味道|摸|觸|感官|顏色|色彩/],['開頭、結尾和想法',/開頭|結尾|結論|道理|想法|立意|主題|點題|體會/]];
+const FTIP={'比喻和想像':'把一樣東西比作另一樣東西，讀的人馬上就能想像出來。想用這種寫法，可以先問自己：它看起來、聽起來像什麼？','對話和心情':'把人物說的話和心裡的感受寫出來，讀的人就能感同身受。想用這種寫法，可以回想當時說了什麼、心裡想了什麼。','動作和畫面':'寫出看得見的動作和細節，文章就像在眼前播放。想用這種寫法，可以把「很高興」換成當時的動作或表情。','感官描寫':'除了看到的，也寫聽到、聞到、摸到的，讀的人會更有身在現場的感覺。想用這種寫法，可以閉上眼睛回想當時的聲音和氣味。','開頭、結尾和想法':'開頭吸引人，結尾留下想法，整篇文章就有了重點。想用這種寫法，可以先決定最想讓讀者記住哪一句話。','用詞準確':'選對一個詞，意思就清楚了。想用這種寫法，可以多想兩三個意思接近的詞，再挑最貼切的。','更多精彩的句子':'好句子有很多種樣子，有的清楚，有的真誠，有的讓人會心一笑。','精彩佳句':'一起來看看這些句子好在哪裡。'};
 function filmData(){const G=graded(),k=kS();G.forEach(marksOf);const sh=k.ffmt==='short',cap=sh?4:k.fnum==='all'?99:+k.fnum;let A=G.filter(fOn).map(s=>({s,q:s.result.highlights.filter(h=>h.quote&&inText(textOf(s),h.quote)).map(h=>({q:anon(h.quote).replace(/\n/g,'').replace(/^[，。、；：！？]+/,''),c:anon(h.comment).replace(/\n/g,'')})).sort((a,b)=>Math.abs([...a.q].length-20)-Math.abs([...b.q].length-20)).slice(0,1)[0]})).filter(x=>x.q);
  const all=A.length;if(A.length>cap){const st=A.length/cap;A=Array.from({length:cap},(_,i)=>A[Math.floor(i*st)])}
  A.forEach((x,i)=>{x.n=fName(x.s,i);x.k=(FCAT.find(c=>c[1].test(x.q.c))||FCAT.find(c=>c[1].test(x.q.q))||['用詞準確'])[0]});
@@ -1921,47 +1923,45 @@ function filmData(){const G=graded(),k=kS();G.forEach(marksOf);const sh=k.ffmt==
  if(!sh){const few=B.filter(b=>b[1].length<2);if(few.length>1)B=[...B.filter(b=>b[1].length>1),['更多精彩的句子',few.flatMap(b=>b[1])]]}else B=[['精彩佳句',A]];
  const C=B.flatMap(([t,L])=>{const n=Math.ceil(L.length/5),z=Math.ceil(L.length/n);return Array.from({length:n},(_,i)=>[n>1?`${t}（${i+1}）`:t,L.slice(i*z,i*z+z)])});return{G,A,C,all,sh}}
 function filmText(){const{G,A,C,sh}=filmData(),en=EN(),D=G.length?dimsOf(G[0].result).map(([d,n])=>({d,n,v:G.reduce((a,s)=>a+s.result[d],0)/G.length})).sort((a,b)=>b.v-a.v):[],lo=D.at(-1),hi=D[0],top=S.set.topic||(new Set(G.map(titleOf).filter(Boolean)).size===1?titleOf(G[0]):'');
- const pts=ptStat(G).filter(p=>p.must&&p.miss+p.part/2>=Math.max(2,G.length*.3)).sort((a,b)=>b.miss-a.miss).slice(0,1),pol=G.flatMap(s=>s.result.polish.slice(0,1)).filter(p=>p.original&&p.improved).slice(0,1);let n=1;
- return[`全班寫作觀摩資料${kS().cls?'：'+kS().cls:''}`,top&&`這次的題目：${top}`,`共 ${A.length} 位同學的佳句，都照學生的原文抄錄。`,'',`場景 ${n++}　開場`,'謝謝每一位同學用心寫作。這部影片要一起看看彼此寫得好的地方。',...C.flatMap(([t,L])=>['',`場景 ${n++}　${t}`,...L.flatMap(x=>[`作者：${x.n}${!top&&titleOf(x.s)?`　題目：〈${titleOf(x.s)}〉`:''}`,`佳句：「${x.q.q}」`,`好在哪裡：${x.q.c}`])]),
+ const pts=ptStat(G).filter(p=>p.must&&p.miss+p.part/2>=Math.max(2,G.length*.3)).sort((a,b)=>b.miss-a.miss).slice(0,1),pol=G.flatMap(s=>s.result.polish.slice(0,1)).filter(p=>p.original&&p.improved&&!/○/.test(anon(p.original+p.improved))).slice(0,1);let n=1;
+ return[`全班寫作觀摩資料${kS().cls?'：'+kS().cls:''}`,top&&`這次的題目：${top}`,`共 ${A.length} 位同學的佳句，都照學生的原文抄錄。`,'',`場景 ${n++}　開場`,'謝謝每一位同學用心寫作。這部影片要一起看看彼此寫得好的地方。',...C.flatMap(([t,L])=>['',`場景 ${n++}　${t}`,FTIP[t.replace(/（\d+）$/,'')],...L.flatMap(x=>[`作者：${x.n}${!top&&titleOf(x.s)?`　題目：〈${titleOf(x.s)}〉`:''}`,`佳句：「${x.q.q}」`,`好在哪裡：${x.q.c}`])]),
  ...(sh?[]:['',`場景 ${n++}　一起進步（不指名任何人）`,hi&&hi!==lo&&`我們最拿手的是「${hi.n}」。`,lo&&`下次可以一起加強「${lo.n}」。做法：${DTASK[en?'en':WS()?'ws':'zh'][lo.d]}`,...pts.map(p=>`很多人還可以補充的重點：${p.t}`),...pol.flatMap(p=>[`原來的句子：「${anon(p.original)}」`,`可以這樣寫：「${anon(p.improved)}」`])]),'',`場景 ${n}　結尾`,'寫作是一次一次練出來的。期待看到大家的下一篇作品。'].filter(x=>x!==false&&x!==undefined&&x!==null).join('\n')}
-const fWho=()=>S.set.age==='auto'?'這個班的中小學生':'臺灣'+S.set.age+'的學生';
-const fCall=()=>kS().fname==='none'?'不要說出或猜測作者是誰，只說「有一位同學」。':'介紹佳句時，先說作者的稱呼，照資料的寫法唸，不要自己加姓氏。';
-function filmPrompt(){const{A,C,sh}=filmData();return sh?`用臺灣的繁體中文，為${fWho()}做一支班級佳句短片。語氣親切，像老師在稱讚學生。
-
-只介紹資料裡這 ${A.length} 位同學的佳句，每人一句，照順序全部出現。${fCall()}佳句一字不差地顯示在畫面上並唸出來，再用一句話說好在哪裡。
-最後一句鼓勵全班繼續寫作。
-
-不要提分數和名次，不要編造句子、姓名或情節，不要出現虛構的學生照片或人像。`:`用臺灣的繁體中文，為${fWho()}做一部班級寫作觀摩影片。你是親切的老師，目標是讓學生從同學的佳句學會寫作方法，並讓每個人都覺得自己被看見。
-
-照資料裡的「場景 1」到「場景 ${C.length+3}」依序進行，不要更動順序，也不要加入資料以外的主題。
-- 佳句場景：${A.length} 位同學都要出現，每位一句，一位都不能漏。${fCall()}佳句一字不差地顯示在畫面上並唸出來，再用一兩句話說明好在哪裡，讓學生知道自己也能怎麼用。每個場景開頭，用一句話介紹這種寫法。
-- 一起進步：只說「我們」，不可以說出是誰寫的，也不可以提到任何名字。
-- 結尾：鼓勵全班，期待下一篇作品。
-
-每位同學的介紹簡短，不要重複開場白，也不要解說寫作理論。
-不要提分數、名次或比較誰寫得好。不要編造句子、姓名或情節。不要出現虛構的學生照片或人像。`}
-const filmStyle=()=>'溫暖的作文稿紙風格。米白色背景，淡綠色稿紙格線，深綠色標題。佳句用大字楷體寫在稿紙上，重點詞旁邊加紅筆圈點。用簡單的手繪插圖表現句子裡的景物，例如天空、雨滴、操場、餐桌。不要畫出學生或老師的臉，不要用真人照片。每個畫面只放一句佳句，文字大而清楚，使用臺灣的繁體中文。';
+const fCall=()=>kS().fname==='none'?'不要說出或猜測作者，只說「有一位同學」。':'先說作者的稱呼，照資料的寫法唸。';
+/* 提示詞保持簡短，只留必要的要求，製作比較不容易失敗 */
+function filmPrompt(){const{A,C,sh}=filmData();return sh?`用臺灣的繁體中文，做一支溫馨的班級佳句短片，語氣像親切的老師。
+介紹資料裡這 ${A.length} 位同學的佳句，每位一句。${fCall()}
+佳句照原文顯示，再用一句話說好在哪裡。最後鼓勵大家繼續寫作。
+只使用資料裡的內容。`:`用臺灣的繁體中文，做一部溫馨的班級寫作觀摩影片，語氣像親切的老師，用詞淺白。
+依照資料的「場景 1」到「場景 ${C.length+3}」順序進行。
+佳句場景：${A.length} 位同學都要出現，每位一句。${fCall()}佳句照原文顯示並唸出來，再用一句話說明好在哪裡。
+一起進步：用「我們」來說，只談寫作方法。
+結尾：鼓勵大家繼續寫作。
+只使用資料裡的內容。畫面用大字呈現佳句，搭配句子裡的景物。`}
+const filmEasy=()=>'用繁體中文介紹這些寫作佳句，說明每一句好在哪裡，最後鼓勵大家繼續寫作。';
+const filmStyle=()=>'溫暖的稿紙風格。米白色背景，淡綠色格線，深綠色標題。佳句用大字寫在稿紙上，旁邊有紅筆圈點。搭配簡單的手繪風景和物品。';
 function filmNotes(){const{A,C}=filmData();return`請一次完成以下修正，其他部分維持不變：
 1. ${kS().fname==='none'?`確認 ${A.length} 句佳句都有出現，並且沒有提到任何作者。`:`確認這 ${A.length} 位同學都有出現，漏掉的請補進對應的場景：${A.map(x=>x.n).join('、')}。`}
 2. 佳句要和資料一字不差，不可以改寫、縮短或自己創作。
 3. 「一起進步」的場景不可以出現任何同學的名字，也不要說是誰寫的。
-4. 刪除資料裡沒有的內容，包括寫作理論、名人故事、虛構的人物和照片。
+4. 刪除資料裡沒有的內容。
 5. 刪除分數、名次和比較的說法。
 6. 旁白精簡，每位同學的介紹不超過三句話。`}
 const filmFile=()=>[new Blob(['\ufeff'+filmText()],{type:'text/plain;charset=utf-8'}),fname('觀摩影片資料','txt')];
 function filmTab(se){const k=kS(),{G,A,all,sh}=filmData(),care=G.filter(fCare),none=G.filter(s=>fOn(s)&&!s.result.highlights.some(h=>h.quote&&inText(textOf(s),h.quote))),b=(w,t,p)=>`<button class="${p?'primary':''}" data-act="fgo" data-w="${w}"${A.length?'':' disabled'}>${t}</button>`;
- const set=`<p class="soft">把同學的佳句做成有旁白的影片，在課堂上一起看。影片由 Google 的 Gemini Notebook（原名 NotebookLM）製作。</p>${se('影片格式','ffmt',[['explain','說明影片（橫式，約 5 到 10 分鐘）'],['short','短片（直式，約 1 分鐘）']])}<div class="two">${sh?'':se('介紹幾位同學','fnum',[['all','全班'],[8,'8 位'],[12,'12 位'],[16,'16 位']])}${se('怎麼稱呼作者','fname',[['given','只叫名字'],['full','全名'],['seat','座號'],['none','不指名']])}</div>
+ const set=`<p class="soft">把同學的佳句做成有旁白的影片，在課堂上一起看。影片由 Google 的 Gemini Notebook（原名 NotebookLM）製作。</p>${se('影片格式','ffmt',[['explain','說明影片（橫式，約 5 到 10 分鐘）'],['short','精簡影片（直式，約 1 分鐘）']])}<div class="two">${sh?'':se('介紹幾位同學','fnum',[['all','全班'],[8,'8 位'],[12,'12 位'],[16,'16 位']])}${se('怎麼稱呼作者','fname',[['given','只叫名字'],['full','全名'],['seat','座號'],['none','不指名']])}</div>
  ${KT?.fmsg?`<div class="note${KT.fmsg.err?' err':''}" role="status">${esc(KT.fmsg.t)}</div>`:''}
- <ol class="fst"><li>${b('open','下載資料檔並開啟網站',1)}<span>登入後建立新的筆記本，把資料檔加為來源。</span></li><li><span>在「工作室」面板找到<b>影片摘要</b>，按自訂（鉛筆）。格式選${sh?'<b>短片</b>（Short）':'<b>說明</b>（Explainer）'}，語言選<b>中文（繁體）</b>。</span></li>
- <li>${b('copy','複製提示詞')}<span>貼到「提示詞」欄位。</span></li>${sh?'':`<li>${b('style','複製視覺風格')}<span>視覺風格選「自訂」，貼進說明。沒有這個選項就略過。</span></li>`}
+ <ol class="fst"><li>${b('open','下載資料檔並開啟網站',1)}<span>登入後建立新的筆記本，把資料檔加為來源。</span></li><li><span>在「工作室」面板找到<b>影片摘要</b>，按自訂（鉛筆）。格式選${sh?'<b>精簡</b>':'<b>說明影片</b>'}，語言選<b>中文（繁體）</b>${sh?'':'，視覺風格選<b>自動選取</b>或<b>水彩</b>'}。</span></li>
+ <li>${b('copy','複製提示詞')}<span>貼到「自訂主題」或「提示詞」欄位。</span></li>
  <li><span>打開<b>檢查作者備忘稿</b>，再按「立即生成」。沒有這個選項，就直接生成。</span></li><li>${b('notes','複製修正意見')}<span>備忘稿好了按「檢查」，貼上修正意見再繼續。<b>意見只能送一次</b>，其他想改的請一起寫進去。</span></li></ol>
+ <details class="ffix"><summary>出現「無法生成影片摘要」怎麼辦</summary><ol><li>先按一次「重試」。</li><li>還是不行，就刪除那一筆，重新按「影片摘要」，改貼最短的提示詞，風格選「自動選取」。${b('easy','複製最短提示詞')}</li><li>再不行，把上面的「怎麼稱呼作者」改成「不指名」，重新下載資料檔，換一個新的筆記本。</li><li>也可能是用量到了上限，請看製作視窗裡的用量，過幾個小時再試。</li></ol><p class="soft">趕著上課時，同一份資料可以改做「簡報」，或直接用這裡的「講評投影片」和「優點海報」。</p></details>
+ ${sh?'':`<details class="ffix"><summary>想要稿紙風格的畫面</summary><p class="soft">視覺風格選「自訂」，貼上這段說明。建議先用內建風格成功做出一部，再試這個。</p>${b('style','複製視覺風格')}</details>`}
  <p class="soft">製作可能超過 30 分鐘，可以先離開。影片長度不能指定，${sh?'':'想短一點就減少介紹的人數。'}旁白可能唸錯名字或破音字，<b>播放前請先看過一遍</b>。</p><p class="soft">佳句和稱呼會上傳到您的 Google 帳號，建議用學校帳號。公開分享前，請先取得學生和家長同意。</p>
  ${care.length?`<div class="note">${care.map(s=>esc(label(s))).join('、')} 的作品有需要老師留意的內容，預設不放進影片。</div>`:''}${none.length?`<p class="soft">${none.map(s=>esc(label(s))).join('、')} 沒有可用的佳句，請記得另外鼓勵。</p>`:''}
  <h3>可以放進影片的同學（${all} 位）</h3><ul class="kl">${G.map(s=>`<li><label class="check"><input type="checkbox" data-ksel="f${s.id}"${fOn(s)?' checked':''}><span>${esc(label(s))}${A.some(a=>a.s===s)?'':' <small>這次沒有放入</small>'}</span></label></li>`).join('')}</ul>`;
  const box=(t,d,x)=>`<div class="sheet"><h2>${t}</h2><p class="soft">${d}</p><pre class="ftx">${esc(x)}</pre></div>`;
- return{set,n:A.length,pv:box('資料檔','已分好場景。沒有成績、錯字和個人的缺點，佳句都核對過原文。',filmText())+box('提示詞','貼到「提示詞」欄位。',filmPrompt())+(sh?'':box('視覺風格','視覺風格選「自訂」時使用。',filmStyle()))+box('修正意見','檢查作者備忘稿時使用。',filmNotes())}}
-Object.assign(ACT,{fgo:async d=>{const w=d.w,X={copy:[filmPrompt,'提示詞'],style:[filmStyle,'視覺風格'],notes:[filmNotes,'修正意見']}[w];let m;
- if(X)m=await clip(X[0]())?{t:X[1]+'已經複製，可以貼上了。'}:{err:1,t:`瀏覽器不讓網頁複製，請從右邊的「${X[1]}」自行選取複製。`};
+ return{set,n:A.length,pv:box('資料檔','已分好場景。沒有成績、錯字和個人的缺點，佳句都核對過原文。',filmText())+box('提示詞','貼到「自訂主題」或「提示詞」欄位。',filmPrompt())+box('修正意見','檢查作者備忘稿時使用。',filmNotes())}}
+Object.assign(ACT,{fgo:async d=>{const w=d.w,X={copy:[filmPrompt,'提示詞'],style:[filmStyle,'視覺風格'],easy:[filmEasy,'最短提示詞'],notes:[filmNotes,'修正意見']}[w];let m;
+ if(X)m=await clip(X[0]())?{t:X[1]+'已經複製，可以貼上了。'}:{err:1,t:`瀏覽器不讓網頁複製，${/copy|notes/.test(w)?`請從右邊的「${X[1]}」自行選取複製。`:`請自行輸入：${X[0]()}`}`};
  else{dl(...filmFile());const x=window.open(FURL,'_blank');if(x)x.opener=null;m=x?{t:'資料檔已下載。'}:{err:1,t:'資料檔已下載，但瀏覽器擋下了新分頁，請自行打開 notebooklm.google.com。'}}if(KT){KT.fmsg=m;drawKT()}}});
 
 /* ========== 優點海報：每位同學一格稿紙，寫上特色和佳句 ==========
