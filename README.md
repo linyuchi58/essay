@@ -15,6 +15,6 @@
 
 批改閱讀心得、筆記和心智圖時，可以放入課文或書頁當對照資料。AI 先整理出重點清單，老師看過後，再依清單比對每位學生寫到和寫錯的內容。直接開啟閱讀作業設定：https://linyuchi58.github.io/essay/?m=read
 
-批改完成後，可以直接產生講評投影片（可全螢幕播放或下載 PowerPoint）、每位學生的錯字練習單、班級作品集和佳句展示卡。這些都在瀏覽器裡完成，不會送出資料。另外可以整理佳句和提示詞，由老師自行上傳到 Gemini Notebook（原 NotebookLM）製作班級觀摩影片。
+批改完成後，可以直接產生講評投影片（可全螢幕播放或下載 PowerPoint）、每位學生的錯字練習單、班級作品集、佳句展示卡，以及列出每位學生特色的優點海報（可以拼貼列印，也可以在大螢幕展示）。這些都在瀏覽器裡完成，不會送出資料。另外可以整理佳句和提示詞，由老師自行上傳到 Gemini Notebook（原 NotebookLM）製作班級觀摩影片。
 
 注音讀音資料 `zhuyin-data2.js` 由[新酷音 libchewing-data](https://github.com/chewing/libchewing-data)（LGPL-2.1-or-later）、[小麥注音](https://github.com/openvanilla/McBopomofo)（MIT）、[ButTaiwan/bpmfvs](https://github.com/ButTaiwan/bpmfvs)（Apache-2.0、MIT）整理而成，並用 [g2pM](https://github.com/kakaobrain/g2pM) 句庫（Apache-2.0）訓練破音字判斷。授權全文見 `COPYING-LGPL-2.1.txt` 和 `THIRD-PARTY-LICENSES.txt`。`zhuyin-data.js` 供舊版備份檔使用。
