@@ -350,7 +350,7 @@ async function shots(p){
 
 /* ========== 第一段：辨識 ========== */
 const str={type:'string'},int={type:'integer'},bool={type:'boolean'},arr=(items,x={})=>({type:'array',items,...x}),obj=p=>({type:'object',properties:p,required:Object.keys(p)});
-const OCR_SCHEMA=obj({pages:arr(obj({photo:{type:'integer',description:'照片編號'},seat:{type:'string',description:'座號，只留數字；看不到就給空字串'},name:{type:'string',description:'學生姓名；看不到或被塗黑就給空字串'},title:{type:'string',description:'作文題目；看不到就給空字串'},page_no:{type:'integer',description:'紙上寫的頁碼；沒有就給 0'},is_poem:{type:'boolean',description:'是否為童詩或新詩（一句一行、句尾多半沒有標點）'},side_note:{type:'string',description:'寫在格子外、給老師看的話；沒有就給空字串'},is_first_page:{type:'boolean',description:'這一頁是否為一篇作文的開頭'},continues_paragraph:{type:'boolean',description:'本頁第一段是否接續前一頁未完的段落'},line_count:{type:'integer',description:'先數正文共有幾行（直式就是幾直行），攤開兩頁要合計，整行空白不算'},cells_per_line:{type:'integer',description:'有格子的稿紙，一行有幾格；沒有格子就給 0'},lines:arr(obj({t:{type:'string',description:'這一行的文字，一格一個字元，標點也佔一格；劃掉的格子寫 ■，空白格寫 ＿'},new:{type:'boolean',description:'這一行是否為新段落的開頭（行首空格）'}}),{description:'正文逐行謄錄，筆數要等於 line_count，不含題目、班級、座號、姓名'}),doubts:arr(obj({text:{type:'string',description:'有疑慮的字詞，照抄 lines 內的寫法'},note:{type:'string',description:'簡短說明疑慮'}})),problem:{type:'string',description:'照片模糊、裁切、反光、空白頁等問題；沒有就給空字串'}}))});
+const OCR_SCHEMA=obj({pages:arr(obj({photo:{type:'integer',description:'照片編號'},seat:{type:'string',description:'座號或五碼的班級座號（例如 50214），數字全部照抄；看不到就給空字串'},name:{type:'string',description:'學生姓名；看不到或被塗黑就給空字串'},title:{type:'string',description:'作文題目；看不到就給空字串'},page_no:{type:'integer',description:'紙上寫的頁碼；沒有就給 0'},is_poem:{type:'boolean',description:'是否為童詩或新詩（一句一行、句尾多半沒有標點）'},side_note:{type:'string',description:'寫在格子外、給老師看的話；沒有就給空字串'},is_first_page:{type:'boolean',description:'這一頁是否為一篇作文的開頭'},continues_paragraph:{type:'boolean',description:'本頁第一段是否接續前一頁未完的段落'},line_count:{type:'integer',description:'先數正文共有幾行（直式就是幾直行），攤開兩頁要合計，整行空白不算'},cells_per_line:{type:'integer',description:'有格子的稿紙，一行有幾格；沒有格子就給 0'},lines:arr(obj({t:{type:'string',description:'這一行的文字，一格一個字元，標點也佔一格；劃掉的格子寫 ■，空白格寫 ＿'},new:{type:'boolean',description:'這一行是否為新段落的開頭（行首空格）'}}),{description:'正文逐行謄錄，筆數要等於 line_count，不含題目、班級、座號、姓名'}),doubts:arr(obj({text:{type:'string',description:'有疑慮的字詞，照抄 lines 內的寫法'},note:{type:'string',description:'簡短說明疑慮'}})),problem:{type:'string',description:'照片模糊、裁切、反光、空白頁等問題；沒有就給空字串'}}))});
 const ocrSys=()=>EN()?OCR_EN:WS()?OCR_WS:OCR_SYS;
 const OCR_SYS=`你是臺灣學校的手寫稿謄錄員。每張照片是學生手寫作文的一頁，或攤開的左右兩頁，請逐張謄錄成繁體中文。
 
@@ -362,7 +362,7 @@ const OCR_SYS=`你是臺灣學校的手寫稿謄錄員。每張照片是學生�
 4. 看不清楚的字以「□」代替，不要猜。讀得出來但不太確定的字照抄，並列入 doubts。
 5. 筆畫寫錯、電腦打不出來的字，寫出學生想寫的那個字，並在 doubts 註明「字形有誤」。
 6. 先數正文有幾行，填入 line_count，再一行一筆寫進 lines。謄完後逐行回頭核對，最容易漏掉的是整行跳過，特別是相鄰兩行開頭或結尾的字相似的地方。有格子的稿紙請一格一格抄：每格一個字元，標點佔一格，刪節號「……」和破折號「——」各佔兩格，劃掉的格子寫「■」，段落開頭等空白格寫「＿」，段落最後剩下的空格不用寫。這樣每一行的字元數會等於格數，請用它檢查每一行有沒有漏字；擠在同一格的標點照樣補上。
-7. 每張照片獨立判讀，不要用其他照片的內容補字，也不要依內容推測姓名。姓名、座號只抄紙上寫的。
+7. 每張照片獨立判讀，不要用其他照片的內容補字，也不要依內容推測姓名。姓名、座號只抄紙上寫的。題目、座號、姓名常寫在同一行，請分開填，不要留在題目或正文裡。座號有時寫成五碼，例如 50214 是五年二班 14 號，五碼都要照抄到 seat。
 8. 每張照片都要有一筆結果，photo 填照片編號，依編號順序排列。空白頁的 lines 給空陣列。
 
 9. 直式書寫的標點會轉向：上引號的形狀像「﹁」、下引號像「﹂」，刪節號和破折號是直的，逗號、句號寫在格子的角落或中央。這些都是正確寫法，一律輸出標準標點「」『』……——，。，不要照外形抄成 ┐ └ ┘ 之類的符號，也不要列入 doubts。
@@ -443,12 +443,12 @@ const liteOcr=o=>o.lite??isLite(o.model||'');
 function pullTitle(o,L){if(EN()||WS()||!o.is_first_page||String(o.title||'').trim()||!L||L.length<3||!L[1].n)return;const t=bare(L[0].t),n=[...t].length;
  if(n<2||n>16||/[，。；：、]/.test(t)||!/^＿{3}/.test(L[0].t)&&o.cells_per_line&&clen(L[0].t)>=o.cells_per_line)return;o.title=t;L.shift();if(o.line_count===L.length+1)o.line_count--}
 function putOcr(ps,data,model){const web=/網頁版/.test(model);
- const read=o=>{if(WS()){const said=cleanD(o.doubts);return{poem:false,lines:null,cells:0,said,text:(o.lines||[]).map(l=>fixP(String(l.t||'').replace(/\s+/g,' ').trim())).filter(l=>l&&!/^【[^】]*】$/.test(l)).join('\n'),issue:0,doubts:said.slice(0,20),side:''}}const L=toLines(o);pullTitle(o,L);const ti=norm(o.title);if(L&&L.length>1&&o.is_first_page&&ti&&norm(bare(L[0].t))===ti){L.shift();if(o.line_count===L.length+1)o.line_count--}const said=cleanD(o.doubts),q=quoteCheck(L?joinLines(L):(o.paragraphs||[]).map(bare).filter(Boolean).join('\n')),lc=lineCheck(L,o.cells_per_line,o.line_count);return{poem:!!o.is_poem,lines:L,cells:o.cells_per_line||0,said,text:q.t,issue:lc.length+q.D.length+said.length+([...q.t].includes('□')?1:0),doubts:[...lc,...q.D,...said,...(o.side_note?[{text:'',note:'學生在格子外寫：'+o.side_note}]:[])].slice(0,20),side:o.side_note||''}};
+ const read=o=>{if(WS()){const said=cleanD(o.doubts);return{poem:false,lines:null,cells:0,said,text:(o.lines||[]).map(l=>fixP(String(l.t||'').replace(/\s+/g,' ').trim())).filter(l=>l&&!/^【[^】]*】$/.test(l)).join('\n'),issue:0,doubts:said.slice(0,20),side:''}}const L=toLines(o);idFix(o,L);pullTitle(o,L);const ti=norm(o.title);if(L&&L.length>1&&o.is_first_page&&ti&&norm(bare(L[0].t))===ti){L.shift();if(o.line_count===L.length+1)o.line_count--}const said=cleanD(o.doubts),q=quoteCheck(L?joinLines(L):(o.paragraphs||[]).map(bare).filter(Boolean).join('\n')),lc=lineCheck(L,o.cells_per_line,o.line_count);return{poem:!!o.is_poem,lines:L,cells:o.cells_per_line||0,said,text:q.t,issue:lc.length+q.D.length+said.length+([...q.t].includes('□')?1:0),doubts:[...lc,...q.D,...said,...(o.side_note?[{text:'',note:'學生在格子外寫：'+o.side_note}]:[])].slice(0,20),side:o.side_note||''}};
  const left=[];
  ps.forEach((p,i)=>{const o=data?.pages?.find(x=>+x.photo===i+1);
   const rd=o&&read(o),sus=o&&suspect(o,rd.lines,rd.text);
   if(sus&&web&&!p.sus&&S.view===4){p.sus=sus;left.push(p);return}
-  if(o){p.ocr={seat:String(o.seat||'').replace(/\D/g,''),name:nmT(o.name||''),title:String(o.title||'').trim(),no:o.page_no||0,first:!!o.is_first_page,cont:!!o.continues_paragraph,...rd,...(sus?{bad:1,issue:rd.issue+1}:{}),problem:sus?`${sus}，這一頁的內容可能不是照原稿抄的，請逐句對照，或重新辨識。`:o.problem||'',model:model};delete p.err;delete p.sus}
+  if(o){p.ocr={seat:seatN(o.seat),cno:clsN(o.seat),name:nmT(o.name||''),title:String(o.title||'').trim(),no:o.page_no||0,first:!!o.is_first_page,cont:!!o.continues_paragraph,...rd,...(sus?{bad:1,issue:rd.issue+1}:{}),problem:sus?`${sus}，這一頁的內容可能不是照原稿抄的，請逐句對照，或重新辨識。`:o.problem||'',model:model};delete p.err;delete p.sus}
   else left.push(p)});
  save();
  return left}
@@ -467,10 +467,10 @@ async function ocrAgain(ps,sig){const A=ps.map(p=>p.ocr);try{await ocrBatch(ps,s
 
 /* ========== 第二段：把頁面組成每位學生的作品（在本機完成） ========== */
 const nmT=x=>/\p{Script=Han}/u.test(x)?String(x).replace(/\s/g,''):String(x||'').trim().replace(/\s+/g,' ');
-function roster(){return S.set.roster.split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^(\d+)[\s,，、.．\t]*(.*)$/);return m?{seat:String(+m[1]),name:nmT(m[2])}:{seat:'',name:nmT(l)}})}
+function roster(){return S.set.roster.split(/\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^(\d+)[\s,，、.．\t]*(.*)$/);return m?{seat:seatN(m[1]),name:nmT(m[2])}:{seat:'',name:nmT(l)}})}
 function near(a,b){if(!a||!b||a.length!==b.length||a.length<2)return false;let d=0;for(let i=0;i<a.length;i++)d+=a[i]!==b[i];return d<=1}
 function identify(o){
- const R=roster();let seat=o.seat?String(+o.seat):'',name=o.name,flag='';
+ const R=roster();let seat=seatN(o.seat),name=o.name,flag='';
  if(R.length&&(seat||name)){
   const exact=name&&R.find(r=>r.name===name),bs=seat&&R.find(r=>r.seat===seat),nr=name?R.filter(r=>near(r.name,name)):[];
   if(exact){if(seat&&exact.seat&&seat!==exact.seat)flag=`紙上座號 ${seat} 與名單的 ${exact.seat} 不同`;seat=exact.seat||seat}
@@ -488,10 +488,10 @@ function group(){
   const o=p.ocr;if(!o)continue;
   const{seat,name,flag}=identify(o);let s=null;const f=[];if(flag)f.push(flag);
   if(seat||name){
-   s=S.students.find(x=>name&&x.name===name&&(!seat||!x.seat||x.seat===seat))||S.students.find(x=>seat&&x.seat===seat&&(!name||!x.name||near(x.name,name)));
+   s=S.students.find(x=>name&&x.name===name&&(!seat||!x.seat||x.seat===seat))||S.students.find(x=>seat&&x.seat===seat&&!(o.cno&&x.cno&&o.cno!==x.cno)&&(!name||!x.name||near(x.name,name)));
    if(!s&&!o.first&&prev&&near(prev.name,name)&&!(seat&&prev.seat&&seat!==prev.seat)){s=prev;f.push(`有一頁的姓名讀成「${name}」，已併入，請確認`)}
    if(s){if(o.first&&s.pages.some(id=>pg(id)?.ocr.first))f.push('有兩頁看起來都是作文開頭');s.seat||=seat;s.name||=name}
-   else s=newStu(seat,name)
+   else s=newStu(seat,name);if(o.cno)s.cno=o.cno
   }else if(o.first||!prev){s=newStu();f.push(o.first?'這一頁看不到姓名和座號':'第一張照片看起來不是作文開頭')}
   else s=prev;
   if(o.problem&&o.text)f.push('照片品質：'+o.problem);else if(p.err)f.push(o.problem);
@@ -603,6 +603,74 @@ async function start(only){
  }finally{run=null;dockSub='';say('',null);await saveNow();render();if(V)drawV()}}
 async function wipe(rend=true){if(db){await dbDo('img','readwrite',o=>o.clear());await dbDo('kv','readwrite',o=>o.clear())}for(const u of URLS.values())URL.revokeObjectURL(u);URLS.clear();MEM.clear();for(const k of[...ENH.keys()])dropEnh(k);S={...S,view:1,pages:[],students:[],cur:'all',demo:false,web:null,kit:null,out:[]};if(S.src?.pics?.length){S.src.pics=[];if(!S.src.text)S.src.files=[]}GF.clear();if(rend){notice=null;save();render()}}
 
+/* ========== 抬頭：從一行字裡認出座號、姓名、題目 ==========
+   寫法很多：「題目 50214 謝○○」「五年二班 14 號 謝○○」「謝○○ 14」「50214」…
+   五碼是班級加座號，例如 50214 是五年二班 14 號 */
+const COMP='歐陽|司馬|上官|諸葛|張簡|范姜|司徒|夏侯|皇甫|尉遲|公孫|慕容|端木|東方|獨孤|南宮|令狐|宇文';
+const half=s=>String(s??'').replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xfee0));
+const CODE5=/^[1-9](?:0[1-9]|[1-4]\d)(?:0[1-9]|[1-5]\d|60)$/;
+function seatN(v){const d=half(v).replace(/\D/g,'');if(!+d)return'';if((d.length===5&&CODE5.test(d)||d.length===4)&&+d.slice(-2)>0&&+d.slice(-2)<=60)return String(+d.slice(-2));return String(+d)}
+const clsN=v=>{const d=half(v).replace(/\D/g,'');return CODE5.test(d)?d.slice(0,3):''};
+/* 看起來像姓名：常見姓氏加一到兩個字，或複姓 */
+const isNm=n=>{const c=[...n].length;return c>=2&&c<=3&&new RegExp(`^[${SUR}]\\p{Script=Han}+$`,'u').test(n)||c>=3&&c<=4&&new RegExp(`^(?:${COMP})`).test(n)};
+/* solo：這行在單一學生檔案的開頭，條件可以放寬 */
+function idLine(l,solo){
+ let s=half(l).trim();if(!s||[...s].length>44||/[。！？；…，、「」『』]/.test(s)||/^\d+\s*[.．)）]/.test(s)&&!/^\d{5}/.test(s))return null;
+ const lab=/座\s*號|學\s*號|姓\s*名|作\s*者/.test(s);
+ s=s.replace(/(?:^|\s)(?:作文)?題\s*目\s*[:：]\s*/g,' ').replace(/(?:座\s*號|學\s*號|姓\s*名|作\s*者|班\s*級|學\s*生)\s*[:：]\s*/g,' ').replace(/座\s*號\s*(?=\d)|(?:^|\s)姓\s*名(?=\s)/g,' ');if(/[:：]/.test(s))return null;
+ s=s.replace(/[＿_|｜\/／~～\-–—()（）【】\[\]〈〉《》.．\u3000\t]+/g,' ').replace(/(?:\p{Script=Han}{2,8}(?:國小|國中|小學|中學|高中)\s*)?[一二三四五六七八九1-9]\s*年\s*(?:[一二三四五六七八九十]{1,3}|\d{1,2}|\p{Script=Han})\s*班/u,' ');
+ /* 姓名每個字中間有空格 */
+ s=(' '+s+' ').replace(/ (\p{Script=Han}) +(\p{Script=Han})(?: +(\p{Script=Han}))?(?= )/gu,(m,a,b,c)=>new RegExp(`^[${SUR}]`).test(a)?` ${a}${b}${c||''}`:m).replace(/ +/g,' ').trim();if(!s)return null;
+ let m,seat='',cno='',strong=false,i=-1,n=0;
+ if(m=s.match(/(?<!\d)\d{5}(?!\d)/)){if(!CODE5.test(m[0]))return null;seat=seatN(m[0]);cno=clsN(m[0]);strong=true}
+ else if(m=s.match(/(?<!\d)([1-9]\d{2}) (\d{1,2})(?!\d)/)){seat=seatN(m[2]);cno=m[1];strong=true}
+ else if(m=s.match(/(?<![第\d])(?<!第 )(\d{1,2}) ?號/)){seat=seatN(m[1]);strong=true}
+ else if(m=s.match(/(?<!\d)\d{1,4}(?!\d)/)){if(m[0].length===3)cno=m[0];else seat=seatN(m[0])}
+ if(m){i=m.index;n=m[0].length}
+ if(m&&/\d/.test(s.slice(0,i)+s.slice(i+n)))return null;
+ const a=m?s.slice(0,i).trim():s,b=m?s.slice(i+n).trim():'',T=x=>cleanT(x.trim()),okT=t=>!t||isTitle(t);
+ const pick=(w,rest,near)=>{const nm=w.replace(/同學$/,''),c=[...nm].length;if(!/^\p{Script=Han}{2,5}$/u.test(nm))return null;const good=isNm(nm)&&(c>=3||strong||lab||solo&&m);
+  /* 少見的姓氏：座號很明確，而且這行另外有題目時才採用 */
+  if(!good&&!(near&&strong&&rest&&c<=4))return null;const t=T(rest);return okT(t)?{seat,cno,name:nm,title:t}:null};
+ if(m){const B=b.split(' '),A=a.split(' ');let r=null;
+  if(b)r=pick(B[0],[a,...B.slice(1)].join(' '),true);
+  if(!r&&a&&(strong||solo||b)&&isNm(A.at(-1).replace(/同學$/,'')))r=pick(A.at(-1),[...A.slice(0,-1),b].join(' '),true);
+  if(!r&&a&&(strong||solo)&&A.length>1&&isNm(A[0]))r=pick(A[0],[...A.slice(1),b].join(' '),true);
+  if(r)return r;
+  const t=T([a,b].filter(Boolean).join(' '));if(seat&&strong&&okT(t)&&(cno||!t||/ $/.test(s.slice(0,i))||/^ /.test(s.slice(i+n))))return{seat,cno,name:'',title:t};
+  return solo&&seat&&!t&&m[0].length<3?{seat,cno,name:'',title:''}:null}
+ /* 沒有座號，只有題目和姓名 */
+ if(!solo)return null;const W=s.split(' ');if(W.length<2)return null;
+ for(const[w,rest]of[[W.at(-1),W.slice(0,-1)],[W[0],W.slice(1)]])if(isNm(w)&&([...w].length>=3||lab)){const t=T(rest.join(' '));if(okT(t))return{seat:'',cno:'',name:w,title:t}}
+ return null}
+/* 單一學生的檔案：看前幾行和最後兩行，姓名、座號、題目可能分行寫 */
+function soloHead(L){const H={seat:'',cno:'',name:'',title:''},used=new Set(),cand=[],long=l=>[...l].length>30||/[。！？，；]/.test(l);
+ const see=(i,tail)=>{const l=L[i],r=idLine(l,1);if(r&&(r.seat&&!H.seat||r.name&&!H.name)&&(!tail||!r.title)){for(const k in H)H[k]||=r[k];used.add(i);return}
+  const w=l.replace(/^(?:姓\s*名|作\s*者)\s*[:：]?\s*/,'').replace(/[\s　]/g,'').replace(/同學$/,'');if(isNm(w))cand.push([i,w])};
+ let e=0;while(e<Math.min(6,L.length)&&!long(L[e]))see(e++);
+ const pick=()=>{if(H.name||!cand.length)return;const c=[...cand].reverse().find(([i,w])=>H.seat||[...w].length>=3&&(i>=e||L.slice(0,e).some((l,k)=>k!==i&&!used.has(k)&&isTitle(l))));if(c){H.name=c[1];used.add(c[0])}};pick();
+ if(!H.name||!H.seat)for(let i=Math.max(e,L.length-2);i<L.length;i++)if(L.length>3&&[...L[i]].length<=20&&!long(L[i]))see(i,1);pick();
+ if(!H.title){const i=L.slice(0,e).findIndex((l,k)=>!used.has(k)&&isTitle(l));if(i>=0&&L.length-used.size>1){H.title=cleanT(L[i]);used.add(i)}}
+ else for(let i=0;i<e;i++)if(!used.has(i)&&cleanT(L[i])===H.title)used.add(i);
+ return{...H,body:L.filter((l,i)=>!used.has(i))}}
+/* 檔名也可能有座號姓名，例如「校園最美的角落50214」 */
+const fileId=n=>{const x=String(n||'').replace(/\.\w+$/,'');return header(x.replace(/[_\-–—]+/g,' ').trim(),roster())||idLine(x.replace(/\s*[(（]\d+[)）]$/,''),1)||{seat:'',name:'',title:'',cno:''}};
+const allDocs=raw=>raw.split(/\r\n|[\r\n\v\f]/).map(l=>l.replace(/[\u200b\u00a0]/g,' ').trim()).filter(Boolean);
+/* AI 讀回來的手寫抬頭：題目、座號、姓名混在一起時分開 */
+function idFix(o,L){if(EN()&&!/\p{Script=Han}/u.test(o.title+o.name))return;const nm=half(o.name).match(/^\s*(\d{1,5})\s*號?\s*(\D+)$/);if(nm&&!String(o.seat||'').trim()){o.seat=nm[1];o.name=nm[2]}else if(nm)o.name=nm[2];
+ if(!o.is_first_page||String(o.seat||'').trim()&&String(o.name||'').trim())return;
+ const fill=r=>{if(!r||!(r.seat||r.name))return false;if(!String(o.seat||'').trim())o.seat=(r.cno||'')+(r.cno?r.seat.padStart(2,'0'):r.seat);if(!String(o.name||'').trim())o.name=r.name;return true};
+ const t=idLine(String(o.title||''));if(t&&fill(t))o.title=t.title;
+ for(let i=0;L&&i<Math.min(2,L.length-2);i++){const r=idLine(L[i].t.replace(/＿/g,' '));if(r&&(r.name||r.cno)&&fill(r)){if(!String(o.title||'').trim())o.title=r.title;L.splice(i,1);if(o.line_count===L.length+1)o.line_count--;break}}}
+/* 以前加入、沒認出座號姓名的作品，打開網頁時補上，不用重新上傳 */
+function idOld(){const busy=new Set((S.web?.gs||[]).filter(g=>g.k==='grade'&&(g.sent||g.done)).flatMap(g=>g.ids));let n=0;
+ for(const p of S.pages){const o=p.ocr,s=stu(p.sid);if(!o)continue;
+  if(/^\d{4,5}$/.test(o.seat)){const was=o.seat,now=seatN(was);if(now!==was){o.cno=clsN(was);o.seat=now;if(s?.seat===was)s.seat=now}}
+  if(!p.txt||o.seat||o.name||!s||s.seat||s.name)continue;const h=soloHead(o.text.split('\n')),f=fileId(p.name),seat=h.seat||f.seat,name=h.name||f.name;if(!seat&&!name)continue;
+  o.seat=seat;o.name=name;o.cno=h.cno||f.cno||'';o.title||=h.title;if(!s.result&&!busy.has(s.id)&&h.body.length)o.text=h.body.join('\n');p.warn='';p.key=[+seat||'',name,o.text].join('|');
+  const x=identify(o);s.seat=x.seat;s.name=x.name;s.flags=s.flags.filter(f=>!/看不到姓名|找不到姓名/.test(f));if(x.flag)s.flags.push(x.flag);n++}
+ if(n)S.students.sort((a,b)=>(+a.seat||1e6)-(+b.seat||1e6));return n}
+
 /* ========== 文字稿：Google 文件、Word、純文字（切分在本機完成，不用 AI 額度） ========== */
 const HAN='\\p{Script=Han}',SUR='陳林黃張李王吳劉蔡楊許鄭謝洪郭邱曾廖賴徐周葉蘇莊呂江何蕭羅高潘簡朱鍾彭游詹胡施沈余盧梁趙顏柯翁魏孫戴范方宋鄧杜傅侯曹薛丁卓馬阮董唐温溫藍石蔣田康鄒白涂尤巫歐韓龔嚴袁黎程倪夏童邵柳錢陸連汪姚馮湯姜紀古伍鄔向官金俞錡管辛商溥湛利';
 const CLS='(?:[^\\s，。：:]{0,14}?(?:國小|國中|高中|小學|中學|班))?[\\s　]*',SEAT='(?:座[\\s　]*號[\\s　]*[:：]?[\\s　]*)?',reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -617,7 +685,7 @@ function header(l,R){
  if(m=l.match(new RegExp(`(?:姓[\\s　]*名|作[\\s　]*者)[\\s　]*[:：][\\s　]*(${HAN}{2,4})(?=$|[^\\p{Script=Han}])`,'u'))){const q=l.match(/座\s*號\s*[:：]?\s*(\d{1,2})|(\d{1,2})\s*號/),t=l.match(/題目\s*[:：]\s*(.+?)(?=\s*(?:班級|座號|姓名|$))/);return{name:m[1],seat:q?.[1]||q?.[2]||'',title:t?cleanT(t[1]):''}}
  if(m=l.match(new RegExp(`^${CLS}(?:座[\\s　]*號[\\s　]*[:：]?[\\s　]*(\\d{1,2})[\\s　]*號?|(\\d{1,2})[\\s　]*號)$`,'u'))){const s=m[1]||m[2];return{seat:s,name:R.find(r=>r.seat===String(+s))?.name||'',title:''}}
  if(m=l.match(new RegExp(`^${CLS}${SEAT}(\\d{1,2})(?:[\\s　]*號[\\s　.．、:：_\\-]*|[\\s　.．、:：_\\-）)]+)([${SUR}]${HAN}{1,3})(?:同學)?(?=$|[\\s　（(〈《「_\\-–—|])([^，：:]*)$`,'u')))return{seat:m[1],name:m[2],title:cleanT(m[3])};
- return null}
+ return idLine(l)}
 function splitText(raw){
  const R=roster(),L=raw.replace(/^\ufeff/,'').split(/\r\n|[\r\n\v\f]/).map(l=>l.replace(/[\u200b\u00a0]/g,' ').trim()).filter(l=>l&&!/^[-_=＿—*]{3,}$/.test(l));
  const B=[],pre=[];let cur=null,pt='';
@@ -643,19 +711,19 @@ async function importDocs(docs){
  if(run)return false;
  const all=[],empty=[],long=[];
  for(const{raw,name,strict}of docs){if(!raw.trim())continue;const r=splitText(raw);
+  if(r.B.length===1&&!strict){const b=r.B[0],f=fileId(name);if(!b.seat&&f.seat){b.seat=f.seat;b.cno=f.cno}else if(b.seat&&f.seat&&seatN(b.seat)!==seatN(f.seat))b.warn=`檔案裡的座號是 ${seatN(b.seat)}，檔名是 ${seatN(f.seat)}，請確認`;b.name||=f.name}
   if(r.B.length){all.push(...r.B.map(b=>({...b,src:name})));empty.push(...r.empty);if(r.B.length===1&&[...raw].length>1500)long.push(name);continue}
   if(strict)continue;
-  const body=raw.split(/\r\n|[\r\n\v\f]/).map(l=>l.trim()).filter(Boolean),h=header(name.replace(/\.\w+$/,'').replace(/[_\-–—]+/g,' ').trim(),roster())||{seat:'',name:'',title:''};
-  let title=h.title;if(body.length>1&&isTitle(body[0]))title=cleanT(body.shift());
-  all.push({...h,title,body,src:name,warn:h.name||h.seat?'':'檔案裡找不到姓名，整份當成一位學生'})}
+  const h=soloHead(allDocs(raw)),f=fileId(name);if(!h.name&&!h.seat&&f.name&&!f.seat)h.name=f.name;h.seat||=f.seat;h.cno||=f.cno||'';h.name||=f.name;h.title||=f.title;
+  all.push({...h,src:name,warn:h.name||h.seat?h.seat&&f.seat&&+h.seat!==+f.seat?`檔案裡的座號是 ${h.seat}，檔名是 ${+f.seat}，請確認`:'':'檔案裡找不到姓名，整份當成一位學生'})}
  if(!all.length){notice={err:1,t:docs.some(d=>d.raw.trim())?'找不到每位學生的開頭。請先在「全班名單」貼上座號和姓名，再切分一次；或在文字稿每篇開頭加上「1號 王小明」這樣的一行。':'沒有讀到文字。'};render();return false}
  if(S.demo)await wipe(false);
  let n=0,dup=0;
  for(const b of all){const text=b.body.map(tidy).join('\n'),key=[+b.seat||'',b.name,text].join('|');if(S.pages.some(p=>p.txt&&p.key===key)){dup++;continue}
-  S.pages.push({id:uid(),name:b.src,txt:true,key,warn:b.warn||'',masks:[],ocr:{seat:String(b.seat||''),name:b.name||'',title:b.title||'',no:0,first:true,cont:false,text,doubts:[],problem:''}});n++}
+  S.pages.push({id:uid(),name:b.src,txt:true,key,warn:b.warn||'',masks:[],ocr:{seat:seatN(b.seat),cno:b.cno||clsN(b.seat),name:b.name||'',title:b.title||'',no:0,first:true,cont:false,text,doubts:[],problem:''}});n++}
  group();
  for(const s of S.students){const x=textOf(s),o=x&&S.students.find(k=>k!==s&&textOf(k)===x),f=o&&`內容和 ${label(o)} 完全相同`;if(f&&!s.flags.includes(f))s.flags.push(f)}
- S.view=2;const un=all.some(b=>b.warn);
+ S.view=2;const un=all.some(b=>!b.name&&!b.seat);
  notice={err:long.length||un?1:0,t:(n?`檔案裡是打字的內容，不用辨識，直接分成 ${n} 位學生。請核對人數和開頭，沒問題就按「開始批改」。`:'')+(un?'有的檔案找不到學生姓名。如果裡面是很多位學生的作文，請按「清除全部」，先貼上全班名單，再加入一次。':'')+(dup?`有 ${dup} 篇先前已經加入，這次略過。`:'')+(empty.length?`有 ${empty.length} 位只有姓名、沒有內容：${empty.map(b=>[b.seat,b.name].filter(Boolean).join(' ')).join('、')}。`:'')+(long.length?`「${long[0]}」只找到一位學生，但文字很長。請先貼上全班名單，按「清除全部」後再加入一次。`:'')};
  save();render();scrollTo(0,0);return true}
 /* 讀 PDF 裡的文字。有整頁影像（掃描檔）或直排文字時回傳 null，改走照片辨識 */
@@ -688,14 +756,16 @@ async function pdfText(d,lib){
 /* 讀 .docx：解開壓縮檔，逐段取出文字 */
 async function docxText(buf){
  const v=new DataView(buf),u=new Uint8Array(buf);let e=u.length-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('zip');
- let o=v.getUint32(e+16,true);
+ let o=v.getUint32(e+16,true),main=null;const head=[];
  for(let i=v.getUint16(e+10,true);i>0;i--){const nl=v.getUint16(o+28,true),name=new TextDecoder().decode(u.subarray(o+46,o+46+nl));
-  if(name==='word/document.xml'){const lo=v.getUint32(o+42,true),st=lo+30+v.getUint16(lo+26,true)+v.getUint16(lo+28,true),d=u.subarray(st,st+v.getUint32(o+20,true));
+  if(name==='word/document.xml'||/^word\/header\d*\.xml$/.test(name)){const lo=v.getUint32(o+42,true),st=lo+30+v.getUint16(lo+26,true)+v.getUint16(lo+28,true),d=u.subarray(st,st+v.getUint32(o+20,true));
    const x=v.getUint16(o+10,true)?await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text():new TextDecoder().decode(d);
    const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main',doc=new DOMParser().parseFromString(x,'application/xml');
-   return[...doc.getElementsByTagNameNS(W,'p')].map(p=>[...p.getElementsByTagNameNS(W,'*')].map(n=>n.localName==='t'?n.textContent:n.localName==='br'||n.localName==='cr'?'\n':n.localName==='tab'&&n.parentNode.localName==='r'?' ':'').join('')).join('\n')}
+   const out=[...doc.getElementsByTagNameNS(W,'p')].map(p=>[...p.getElementsByTagNameNS(W,'*')].map(n=>n.localName==='t'?n.textContent:n.localName==='br'||n.localName==='cr'?'\n':n.localName==='tab'&&n.parentNode.localName==='r'?' ':'').join(''));if(name==='word/document.xml')main=out.join('\n');else head.push(...out)}
   o+=46+nl+v.getUint16(o+30,true)+v.getUint16(o+32,true)}
- throw new Error('docx')}
+ if(main===null)throw new Error('docx');
+ /* 姓名座號寫在頁首時，補到最前面 */
+ const h=[...new Set(head.map(x=>x.trim()))].filter(x=>{const r=x&&(header(x,roster())||idLine(x,1));return r&&(r.name||r.seat)});return[...h,main].join('\n')}
 const isText=f=>/\.(docx|txt|md)$/i.test(f.name)||f.type==='text/plain';
 const readText=async f=>/\.docx$/i.test(f.name)?docxText(await f.arrayBuffer()):f.text();
 let gUrl='',paste='',needDl=false,dlBlocked=false;
@@ -735,7 +805,7 @@ const ocrFmt0=b=>`
 輸出格式
 只輸出一個 JSON 程式碼區塊，前後不要有任何說明。字串裡的雙引號一律改用「」，換行寫成 \\n。每張照片一筆，不可省略：
 \`\`\`json
-{"batch":"${b}","pages":[{"tag":"標籤上的三個英文字母","photo":1,"seat":"座號數字或空字串","name":"姓名或空字串","title":"題目或空字串","page_no":0,"is_poem":false,"side_note":"","is_first_page":true,"continues_paragraph":false,"line_count":2,"cells_per_line":14,"lines":[{"t":"＿＿第一行文字","new":true},{"t":"第二行文字","new":false}],"doubts":[{"text":"不確定的字詞","note":"原因"}],"problem":"照片問題或空字串"}]}
+{"batch":"${b}","pages":[{"tag":"標籤上的三個英文字母","photo":1,"seat":"座號或五碼班級座號，照抄數字，沒有就空字串","name":"姓名或空字串","title":"題目或空字串","page_no":0,"is_poem":false,"side_note":"","is_first_page":true,"continues_paragraph":false,"line_count":2,"cells_per_line":14,"lines":[{"t":"＿＿第一行文字","new":true},{"t":"第二行文字","new":false}],"doubts":[{"text":"不確定的字詞","note":"原因"}],"problem":"照片問題或空字串"}]}
 \`\`\`
 page_no 是紙上寫的頁碼，沒有就填 0。is_poem 表示這是詩，side_note 是寫在格子外給老師看的話。is_first_page 表示這頁是一篇作文的開頭。continues_paragraph 表示本頁第一段接續前一頁未完的段落。line_count 是正文的行數，lines 是稿紙上一行一筆，筆數要等於 line_count；new 表示這一行是新段落的開頭。lines 不含題目、班級、座號、姓名；題目即使寫在第一行格子裡，也要抄進 title，不可省略。`;
 function gradeFmt(b){const s=S.set,sc=s.score==='range'?`"score":${Math.round((+s.min+ +s.max)/2)},`:s.score==='six'?'"score":4,':s.score==='gsat'?'"score":14,':s.score==='grade'?'"score":"甲",':'';return`
@@ -1168,7 +1238,7 @@ async function demo(){if(S.pages.length)return;S.demo=true;
  S.view=3;S.cur=S.students[0].id;notice={t:'這是虛構的範例，您可以隨意點看和修改。上傳自己的照片時，範例會自動清除。'};save();render();scrollTo(0,0)}
 
 /* ========== 啟動 ========== */
-function fixOld(){const fresh=S.students.filter(s=>s.result&&!stale(s));for(const p of S.pages){const o=p.ocr;if(!o||p.txt)continue;o.text=fixP(o.text);if(o.raw!==undefined)o.raw=fixP(o.raw);o.doubts=o.doubts.map(d=>d.text?d:{...d,text:' '}).filter(d=>d.text===' '||realDoubt(d)).map(d=>({text:fixP(d.text).trim(),note:fixP(d.note)}))}
+function fixOld(){idOld();const fresh=S.students.filter(s=>s.result&&!stale(s));for(const p of S.pages){const o=p.ocr;if(!o||p.txt)continue;o.text=fixP(o.text);if(o.raw!==undefined)o.raw=fixP(o.raw);o.doubts=o.doubts.map(d=>d.text?d:{...d,text:' '}).filter(d=>d.text===' '||realDoubt(d)).map(d=>({text:fixP(d.text).trim(),note:fixP(d.note)}))}
  for(const s of fresh)s.result.h=hash(textOf(s))}
 (async()=>{db=await openDB();
  try{const o=await dbDo('kv','readonly',s=>s.get('state'));if(o?.v===1){S={...S,...o,set:{...DEF,...o.set}};fixOld();for(const p of[...S.pages,...(S.out||[]).flatMap(r=>r.P.map(x=>x.p))]){const b=await dbDo('img','readonly',s=>s.get(p.id));if(b)URLS.set(p.id,URL.createObjectURL(b))}}}catch{}
@@ -1474,7 +1544,7 @@ const OCR_EN=`你是英文手寫稿的謄錄員。每張照片是學生手寫英
 4. 行尾用連字號把一個單字拆到下一行時，兩行照抄，連字號保留在行尾。
 5. 劃掉的字不要抄；用插入符號（^）補寫的字放回它該在的位置。老師的紅筆批改痕跡不要抄。
 6. 看不清楚的單字以「□」代替，不要猜。讀得出來但不確定的照抄，並列入 doubts，note 用繁體中文說明。容易混淆的字母（a/o、n/u、r/v、i/e）請看清楚筆畫，不要因為正確拼法而改變判讀。
-7. 夾雜的中文或注音照抄。姓名、座號只抄紙上寫的，不要推測。
+7. 夾雜的中文或注音照抄。姓名、座號只抄紙上寫的，不要推測。題目、座號、姓名常寫在同一行，請分開填，不要留在題目或正文裡。座號有時寫成五碼，例如 50214 是五年二班 14 號，五碼都要照抄到 seat。
 8. 每張照片都要有一筆結果，photo 填照片編號。空白頁的 lines 給空陣列。
 9. 有些照片會附上全圖和放大圖。以全圖決定行的順序，用放大圖看清楚筆畫；重疊的行只抄一次。
 
@@ -1561,7 +1631,7 @@ const OCR_WS=`你是臺灣國小老師的助理，負責把學生的學習單整
 3. 直式書寫時，引號、刪節號等標點會轉向，一律輸出標準標點「」『』……。
 4. 塗掉的字不要抄。老師的紅筆批改和印章不要抄。
 5. 看不清楚的字以「□」代替，不要猜。不太確定的字照抄，並列入 doubts。
-6. 姓名、座號只抄紙上寫的。title 填學習單的標題。有標題或姓名欄的那一頁，is_first_page 填 true；背面或續頁填 false。
+6. 姓名、座號只抄紙上寫的。題目、座號、姓名常寫在同一行，請分開填，不要留在題目或正文裡。座號有時寫成五碼，例如 50214 是五年二班 14 號，五碼都要照抄到 seat。title 填學習單的標題。有標題或姓名欄的那一頁，is_first_page 填 true；背面或續頁填 false。
 7. line_count 填 lines 的筆數，cells_per_line 填 0，is_poem 填 false。
 8. 每張照片都要有一筆結果，photo 填照片編號。空白頁的 lines 給空陣列。
 9. 有些照片會附上全圖和放大圖，請對照著看，重複的內容只抄一次。
