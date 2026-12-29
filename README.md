@@ -21,6 +21,13 @@
 
 注音讀音資料 `zhuyin-data2.js` 由[新酷音 libchewing-data](https://github.com/chewing/libchewing-data)（LGPL-2.1-or-later）、[小麥注音](https://github.com/openvanilla/McBopomofo)（MIT）、[ButTaiwan/bpmfvs](https://github.com/ButTaiwan/bpmfvs)（Apache-2.0、MIT）整理而成，並用 [g2pM](https://github.com/kakaobrain/g2pM) 句庫（Apache-2.0）訓練破音字判斷。授權全文見 `COPYING-LGPL-2.1.txt` 和 `THIRD-PARTY-LICENSES.txt`。`zhuyin-data.js` 供舊版備份檔使用。
 
+## 專案和存放資料夾
+
+- 每份作業是一個獨立的專案。在「全部專案」放入檔案或按「新增專案」就會建立，可以重新命名、刪除，也可以在不同分頁同時處理不同專案。
+- 專案存在瀏覽器裡。用電腦版 Chrome 或 Edge 時，可以替每個專案指定存放資料夾：成果直接存進「成果」，進度和照片也會備份一份。
+- 換電腦時，在「全部專案」按「從資料夾開啟專案」，選那個資料夾就能接著做。資料夾裡有學生的照片和姓名，請妥善保管。
+- 網址結尾 `#home` 是全部專案，`#new` 是新專案。
+
 ## 整批處理和自動化
 
 網頁版模式的分組表格可以整批匯出和匯入，也適合交給 AI 瀏覽器代理操作：

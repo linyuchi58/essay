@@ -142,6 +142,10 @@ dialog::backdrop{background:#0b2016b8}
 .ffix{margin:0 0 12px}.ffix summary{font-weight:700;cursor:pointer}.ffix ol{padding-left:22px;margin:8px 0;font-size:15px}.ffix li{margin-bottom:8px}.ffix button{display:block;width:100%;margin-top:6px}
 .wauto{margin:0 0 12px;gap:8px}.fbtn{position:relative;display:inline-block;padding:8px 14px;border:1px solid var(--line);border-radius:3px;background:var(--paper);cursor:pointer;font-weight:500}.fbtn:hover{border-color:var(--green)}.fbtn input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.fbtn:focus-within{outline:3px solid #2f6fd0;outline-offset:2px}.outdl{margin:-6px 0 16px;display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline}.note[role=alert]{white-space:pre-line}
 .seam{list-style:none;margin:10px 0 0;padding:0;font-size:15px}.seam li{padding:3px 0;overflow-wrap:anywhere}.seam b{color:var(--red);padding:0 3px}
+#pbar{background:var(--paper);border-bottom:1px solid var(--line);font-size:15px}#pbar .bar{padding-block:8px;gap:6px 16px}#pbar .pn{display:flex;align-items:center;gap:8px;flex:1 1 260px;max-width:460px}#pbar .pn span{flex:none}#pbar .pn input{padding:5px 9px;font-weight:700}#pbar .pd{overflow-wrap:anywhere}nav[hidden]{display:none}
+a.btn{display:inline-block;padding:8px 14px;border:1px solid var(--line);border-radius:3px;background:var(--paper);color:var(--ink);text-decoration:none;font-weight:500}a.btn:hover{border-color:var(--green)}a.btn.primary{background:var(--green);border-color:var(--green);color:#fff}
+.plist{list-style:none;margin:18px 0 12px;padding:0;background:var(--paper);border:1px solid var(--line)}.plist li{display:grid;grid-template-columns:minmax(0,1fr) 140px auto;gap:10px 22px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}.plist li:last-child{border:0}.plist .pi>a{font-size:18px;font-weight:700;color:var(--ink);display:block;overflow-wrap:anywhere}.plist progress{width:100%}@media(max-width:900px){.plist li{grid-template-columns:minmax(0,1fr)}}
+#toast{position:fixed;inset:auto 0 24px;margin:0 auto;width:fit-content;max-width:min(92vw,640px);padding:12px 18px;border:0;border-radius:3px;background:var(--green-d);color:#fff;z-index:50;overflow-wrap:anywhere}#toast.err{background:#7a2415}#toast[hidden]{display:none}
 .fst{padding-left:22px;margin:12px 0}.fst li{margin-bottom:12px}.fst button{display:block;width:100%;margin-bottom:4px}.fst span{font-size:15px}
 .ftx{white-space:pre-wrap;overflow-wrap:anywhere;font:16px/1.8 var(--sans);margin:0}
 .kitbar{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;margin:0 0 16px;padding:12px 14px;background:var(--paper);border:1px solid var(--line);border-left:6px solid var(--red)}.kitbar>b{align-self:center;margin-right:8px}.kitbar button{text-align:left;padding:8px 14px;flex:1 1 150px;line-height:1.45}.kitbar strong{display:block;color:var(--green-d)}.kitbar span{font-size:14px;color:var(--soft)}
@@ -152,13 +156,14 @@ dialog::backdrop{background:#0b2016b8}
 #print{display:none}
 [hidden]{display:none!important}
 @media(max-width:900px){.cols,.res,.st{grid-template-columns:minmax(0,1fr)}.list{position:static;max-height:220px}.vw{grid-template-columns:1fr;grid-template-rows:45% 55%}.pv{grid-template-columns:1fr;grid-template-rows:42% 58%}main{padding:14px}nav button{padding-inline:11px;font-size:15px}.bar{padding-inline:14px}}
-@media print{body{background:#fff;padding:0;font-size:11.5pt}header,nav,main,#dock,dialog{display:none!important}#print{display:block}.gz{break-after:page;break-inside:avoid}.gz:last-child{break-after:auto}.pp{break-after:page}.pp:last-child{break-after:auto}.pp h2{font-size:17pt}.pp h3{font-size:13pt;margin-top:12pt;break-after:avoid}.pp .orig{font-family:var(--kai);font-size:12.5pt;text-indent:2em;margin:0}}
+@media print{body{background:#fff;padding:0;font-size:11.5pt}header,nav,main,#dock,#pbar,#toast,dialog{display:none!important}#print{display:block}.gz{break-after:page;break-inside:avoid}.gz:last-child{break-after:auto}.pp{break-after:page}.pp:last-child{break-after:auto}.pp h2{font-size:17pt}.pp h3{font-size:13pt;margin-top:12pt;break-after:avoid}.pp .orig{font-family:var(--kai);font-size:12.5pt;text-indent:2em;margin:0}}
 </style>
 </head>
 <body>
 <header><div class="bar"><h1>全班作文批改助教</h1><span class="who">阿集電腦教室</span>
 <a href="https://www.youtube.com/@aji" target="_blank" rel="noopener">YouTube 頻道</a>
 <a href="https://forms.gle/Q1mrtoDKJ4LVTcJXA" target="_blank" rel="noopener">意見回饋</a></div></header>
+<div id="pbar" hidden></div>
 <nav aria-label="步驟"><div class="bar"><button data-act="go" data-v="1">1 加入作文</button><button data-act="go" data-v="2">2 核對分組</button><button data-act="go" data-v="3">3 批改結果</button></div></nav>
 <main id="main"></main>
 <div id="dock" hidden role="status"></div>
@@ -200,9 +205,9 @@ let db=null;
 const openDB=()=>new Promise(ok=>{try{const r=indexedDB.open('aji-essay',1);r.onupgradeneeded=()=>{r.result.createObjectStore('kv');r.result.createObjectStore('img')};r.onsuccess=()=>ok(r.result);r.onerror=()=>ok(null)}catch{ok(null)}});
 const dbDo=(store,mode,f)=>new Promise((ok,no)=>{if(!db)return ok();const t=db.transaction(store,mode),r=f(t.objectStore(store));t.oncomplete=()=>ok(r?.result);t.onerror=t.onabort=()=>no(t.error)});
 let saveT;const save=()=>{clearTimeout(saveT);saveT=setTimeout(saveNow,250)};
-const saveNow=()=>{clearTimeout(saveT);return dbDo('kv','readwrite',o=>o.put(JSON.parse(JSON.stringify(S)),'state')).catch(()=>{notice={err:1,t:'瀏覽器的儲存空間不足，進度沒有存下來。請先匯出已完成的結果。'};render()})};
+/* saveNow 在 proj.js：每個專案各存一份 */
 const ls={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}};
-async function putImg(id,blob){if(URLS.has(id))URL.revokeObjectURL(URLS.get(id));URLS.set(id,URL.createObjectURL(blob));MEM.set(id,blob);await dbDo('img','readwrite',o=>o.put(blob,id))}
+async function putImg(id,blob){if(URLS.has(id))URL.revokeObjectURL(URLS.get(id));URLS.set(id,URL.createObjectURL(blob));MEM.set(id,blob);DSEEN.delete(id);if(S.demo)return;await dbDo('img','readwrite',o=>o.put(blob,id))}
 const MEM=new Map();
 const getImg=async id=>MEM.get(id)||await dbDo('img','readonly',o=>o.get(id));
 
@@ -316,7 +321,7 @@ const loadPdf=()=>pdfLib||=new Promise((ok,no)=>{const s=document.createElement(
 let adding=0;
 async function addFiles(files){
  files=[...files].sort((a,b)=>a.name.localeCompare(b.name,'zh-TW',{numeric:true}));
- if(!files.length||adding||run)return;
+ if(!files.length||adding||run)return;if(HOME)newHere();
  const docs=[],bad=[];let dup=0;needDl=false;
  if(S.demo)await wipe(false);
  const seen=new Set(S.pages.map(p=>p.src));
@@ -601,7 +606,7 @@ async function start(only){
   else if(e instanceof Fatal)notice={err:1,t:e.message};
   else{console.error(e);notice={err:1,t:'程式發生錯誤：'+(e.message||e)}}
  }finally{run=null;dockSub='';say('',null);await saveNow();render();if(V)drawV()}}
-async function wipe(rend=true){if(db){await dbDo('img','readwrite',o=>o.clear());await dbDo('kv','readwrite',o=>o.clear())}for(const u of URLS.values())URL.revokeObjectURL(u);URLS.clear();MEM.clear();for(const k of[...ENH.keys()])dropEnh(k);S={...S,view:1,pages:[],students:[],cur:'all',demo:false,web:null,kit:null,out:[]};if(S.src?.pics?.length){S.src.pics=[];if(!S.src.text)S.src.files=[]}GF.clear();if(rend){notice=null;save();render()}}
+async function wipe(rend=true){const I=imgsOf({...S,src:null});if(I.length)await dbDo('img','readwrite',o=>{let r;for(const i of I)r=o.delete(i);return r});for(const u of URLS.values())URL.revokeObjectURL(u);URLS.clear();MEM.clear();for(const k of[...ENH.keys()])dropEnh(k);S={...S,view:1,pages:[],students:[],cur:'all',demo:false,web:null,kit:null,out:[]};if(S.src?.pics?.length){S.src.pics=[];if(!S.src.text)S.src.files=[]}GF.clear();if(rend){notice=null;save();render()}}
 
 /* ========== 抬頭：從一行字裡認出座號、姓名、題目 ==========
    寫法很多：「題目 50214 謝○○」「五年二班 14 號 謝○○」「謝○○ 14」「50214」…
@@ -976,7 +981,7 @@ function v1(){const s=S.set,n=S.pages.length;
  return`<div class="cols"><div>${noticeH()}
  <label class="drop" id="drop"><input type="file" id="files" multiple accept="image/*,.pdf,application/pdf,.docx,.txt"><b>選擇或拖曳全班的作文照片或檔案</b><span class="soft">JPG、PNG、PDF、Word 都可以一次全選。打字的檔案會直接讀文字，不用辨識</span></label>
  ${n&&!S.demo?`<div class="sheet" style="margin-top:16px">${srcHint()}${quotaH()}<button class="primary big" data-act="start"${run||!(plan().P||plan().G)?' disabled':''}>${startLabel()}</button></div>`:''}
- ${n?`<div class="row" style="margin-top:16px"><h2 style="margin:0 auto 0 0">${n} 頁${S.demo?'（範例）':''}</h2><button data-act="wipe" class="danger">清除全部，換下一班</button></div><p class="soft">照片依檔名排列。按住照片拖曳可以調整順序，點一下可以旋轉或遮住姓名。${UNDO?'　<button class="link" data-act="undo">復原剛才的移動</button>':''}</p><div class="thumbs sortable">${S.pages.map(thumb).join('')}</div>`
+ ${n?`<div class="row" style="margin-top:16px"><h2 style="margin:0 auto 0 0">${n} 頁${S.demo?'（範例）':''}</h2><button data-act="wipe" class="danger">清除全部</button>${S.demo?'':'<a class="btn" href="#new">另開新專案</a>'}</div><p class="soft">照片依檔名排列。按住照片拖曳可以調整順序，點一下可以旋轉或遮住姓名。${UNDO?'　<button class="link" data-act="undo">復原剛才的移動</button>':''}</p><div class="thumbs sortable">${S.pages.map(thumb).join('')}</div>`
  :`<div class="sheet" style="margin-top:16px"><h2>拍照方式</h2><p>一位學生的作文連續拍完，再拍下一位。第一頁要拍到姓名或座號，後面的頁面沒寫名字也會自動接上。</p><p>一張照片拍一頁，稿紙拍正、光線均勻，字跡越清楚，辨識越準。</p><button data-act="demo">先看範例成果</button></div>`}
  ${n&&!S.demo?'':textH()}
  </div><div>
@@ -1001,7 +1006,7 @@ function v1(){const s=S.set,n=S.pages.length;
  <div class="two">${fld('評分方式',sel('score',OPT.score.filter(x=>x[0]!=='gsat'||s.lang==='en')))}${fld('評語長度',sel('length',OPT.length))}</div>
  ${s.score==='range'?`<div class="two">${fld('最低分',`<input type="number" data-set="min" value="${esc(s.min)}">`)}${fld('最高分',`<input type="number" data-set="max" value="${esc(s.max)}">`)}</div>`:''}
  ${fld('開頭稱呼',sel('greet',OPT.greet))}
- ${fld('全班名單（選填，只留在這台電腦）',`<textarea data-set="roster" rows="4" placeholder="1 王小明&#10;2 李小華">${esc(s.roster)}</textarea>`)}
+ ${rosterFrom()}${fld('全班名單（選填，只留在這台電腦）',`<textarea data-set="roster" rows="4" placeholder="1 王小明&#10;2 李小華">${esc(s.roster)}</textarea>`)}
  <p class="soft">有名單就能校正認錯的姓名，並找出誰沒交。</p>
  <label class="check"><input type="checkbox" data-set="pause"${s.pause?' checked':''}><span>分組有疑慮時，先停下來讓我確認<br><small class="soft">取消勾選後，照片讀完就直接進入批改，中途不停</small></span></label>
  <label class="check"><input type="checkbox" data-set="${s.via==='web'?'joinw':'join'}"${s[s.via==='web'?'joinw':'join']?' checked':''}><span>照片讀完後，自動用 AI 核對前後頁的銜接（選做）<br><small class="soft">有些頁沒寫姓名時才會做，打字的檔案不需要。${s.via==='web'?'會多一組，要多貼一次文字':'不用多按按鈕'}</small></span></label></div>
@@ -1060,7 +1065,7 @@ function one(s){marksOf(s);const r=s.result,t=textOf(s),chk=q=>inText(t,q)?'':' 
 let lastNotice=null;
 function render(){
  document.querySelectorAll('nav button').forEach(b=>+b.dataset.v===S.view?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'));
- const m=$('#main'),dt=()=>[...m.querySelectorAll('details')].filter(d=>!d.closest('.srcb')),open=dt().map(d=>d.open),so=m.querySelector('.srcb')?.open,dr=wDrafts();m.innerHTML=[v1,v2,v3,v4][S.view-1]();wRestore(dr);dt().forEach((d,i)=>d.open=!!open[i]);if(so!==undefined&&m.querySelector('.srcb'))m.querySelector('.srcb').open=so;drawDock();
+ const m=$('#main'),dt=()=>[...m.querySelectorAll('details')].filter(d=>!d.closest('.srcb')),open=dt().map(d=>d.open),so=m.querySelector('.srcb')?.open,dr=wDrafts();document.querySelector('nav').hidden=HOME;drawBar();m.innerHTML=(HOME?v0:[v1,v2,v3,v4][S.view-1])();wRestore(dr);dt().forEach((d,i)=>d.open=!!open[i]);if(so!==undefined&&m.querySelector('.srcb'))m.querySelector('.srcb').open=so;drawDock();
  if(notice!==lastNotice){lastNotice=notice;if(notice)$('#main .note[role=alert]')?.scrollIntoView({block:'center'})}}
 function drawDock(){const d=$('#dock');d.hidden=!(run||adding);if(d.hidden)return;
  d.innerHTML=`<div class="bar"><span class="msg">${esc(dockMsg||'準備中')}${dockSub&&run?`<br><small>${esc(dockSub)}</small>`:''}</span>${dockP==null?'':`<progress max="1" value="${dockP}"></progress>`}${run?'<button data-act="stop">停止</button>':''}</div>`}
@@ -1147,7 +1152,7 @@ const ACT={
  test:testKey,start:()=>start(),stop:()=>run?.abort(),
  switch:()=>{const w=notice.sw;S.set[w.k]=w.m;notice=null;start()},
  demo:()=>demo(),
- wipe:()=>{if(run)return;if(S.demo||confirm('要刪除這個班級的照片和評語嗎？刪除後無法復原，請先確認已經下載需要的檔案。'))wipe()},
+ wipe:()=>{if(run)return;if(S.demo||confirm('要清除這個專案裡的照片和評語嗎？專案和設定會留著。刪除後無法復原，請先確認已經下載需要的檔案。'))wipe()},
  view:d=>view(d.id),clear:d=>{stu(d.id).flags=[];save();render()},
  pick:d=>{S.cur=d.id;save();render()},
  regrade:d=>{const s=stu(d.id);if(s.result&&!confirm('重新批改會蓋掉這一篇現在的評語，包括您改過的內容。要繼續嗎？'))return;start([s])},
@@ -1197,8 +1202,8 @@ for(const n of['dragover','dragleave','drop'])document.addEventListener(n,e=>{if
 addEventListener('beforeunload',e=>{if(run||adding)e.preventDefault()});
 
 /* ========== 匯出 ========== */
-const fname=(k,x)=>`作文${k}_${(S.set.topic||'全班').replace(/[^\p{L}\p{N}]/gu,'')||'全班'}_${new Date().toLocaleDateString('sv')}.${x}`;
-function dl(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
+const fname=(k,x)=>`作文${k}_${((S.named&&S.name)||S.set.topic||'全班').replace(/[^\p{L}\p{N}]/gu,'')||'全班'}_${new Date().toLocaleDateString('sv')}.${x}`;
+function dlRaw(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
 const graded=()=>S.students.filter(s=>s.result);
 function sections(s){marksOf(s);const r=s.result,o=[];const S_=(t,L)=>L.length&&o.push([t,L]);
  S_('和資料對照',srcLines(r));S_('亮點讚美',r.highlights.map(x=>`「${x.quote}」${x.comment}`));
@@ -1257,13 +1262,7 @@ async function demo(){if(S.pages.length)return;S.demo=true;
 /* ========== 啟動 ========== */
 function fixOld(){idOld();const fresh=S.students.filter(s=>s.result&&!stale(s));for(const p of S.pages){const o=p.ocr;if(!o||p.txt)continue;o.text=fixP(o.text);if(o.raw!==undefined)o.raw=fixP(o.raw);o.doubts=o.doubts.map(d=>d.text?d:{...d,text:' '}).filter(d=>d.text===' '||realDoubt(d)).map(d=>({text:fixP(d.text).trim(),note:fixP(d.note)}))}
  for(const s of fresh)s.result.h=hash(textOf(s))}
-(async()=>{db=await openDB();
- try{const o=await dbDo('kv','readonly',s=>s.get('state'));if(o?.v===1){S={...S,...o,set:{...DEF,...o.set}};fixOld();for(const p of[...S.pages,...(S.out||[]).flatMap(r=>r.P.map(x=>x.p))]){const b=await dbDo('img','readonly',s=>s.get(p.id));if(b)URLS.set(p.id,URL.createObjectURL(b))}}}catch{}
- if(SRCOPEN&&!S.pages.length){S.set.lang='ws';if(S.view===4)S.view=1}
- KEY=ls.get('aji-key')||'';if(!db)notice={err:1,t:'這個瀏覽器不能儲存進度（可能是無痕模式）。關閉網頁後資料會消失，請做完就下載。'};
- else if(S.view===4){webBoard();return}
- else if(S.pages.length&&!S.demo&&(plan().P||plan().G))notice={t:'已找回上次的進度，可以接著做。'};
- render()})();
+/* 啟動在 proj.js 的 boot() */
 
 /* ========== 紅筆批改：畫面、Word、稿紙列印都以這份資料為準 ==========
    k：fix 改錯字、ins 加字、del 刪字、good 佳句圈點、note 眉批
@@ -2202,11 +2201,11 @@ function wImport(U){return WQ=WQ.then(async()=>{WIMP=true;let todo=U,ok=0,dup=0,
 /* ---------- 整批匯出 ---------- */
 async function wReady(){for(let i=0;i<600;i++){const L=wOpen();if(S.view!==4||!S.web)return[];if(L.every(g=>GF.get(g.b)?.ready||GF.get(g.b)?.err))return L.filter(g=>GF.get(g.b).ready).sort((a,b)=>a.no-b.no);await prepAll();await new Promise(r=>setTimeout(r,60))}return[]}
 const promptList=L=>L.map(g=>{const f=GF.get(g.b),n=gItems(g).filter(Boolean).length;return{groupNo:g.no,batch:g.b,kind:g.k,...(g.k==='ocr'||g.k==='join'||g.k==='head'?{photoCount:n}:g.k==='grade'?{studentCount:n}:{}),prompt:f.prompt,filenames:(f.files||[]).map(x=>x[1]),service:g.svc,url:SVC[g.svc].u}});
-async function wExport(kind,btn){const old=btn.textContent;btn.disabled=true;btn.textContent='準備中…';try{const L=await wReady();if(!L.length){wMsg={err:1,t:'目前沒有準備好的組別。'};return render()}
+async function wExport(kind,btn){const old=btn.textContent;btn.disabled=true;btn.textContent='準備中…';JOB++;try{const L=await wReady();if(!L.length){wMsg={err:1,t:'目前沒有準備好的組別。'};return render()}
  const J=JSON.stringify(promptList(L),null,1),bad=wOpen().length-L.length;
  if(kind==='json')dl(new Blob([J],{type:'application/json'}),'prompts.json');
  else{const F=L.flatMap(g=>GF.get(g.b).files||[]);dl(await zipB([...F.map(([b,n])=>[n,b]),['prompts.json',J]]),'images.zip')}
- for(const g of L)g.sent=true;save();wMsg={t:(kind==='json'?`已下載 ${L.length} 組提示詞。`:`已下載 ${L.length} 組的圖片，裡面也附了提示詞檔 prompts.json。`)+(bad?`有 ${bad} 組無法準備，請看表格裡的說明。`:'')};render()}catch(e){wMsg={err:1,t:'打包時出錯：'+e.message};render()}finally{btn.disabled=false;btn.textContent=old}}
+ for(const g of L)g.sent=true;save();wMsg={t:(kind==='json'?`已下載 ${L.length} 組提示詞。`:`已下載 ${L.length} 組的圖片，裡面也附了提示詞檔 prompts.json。`)+(bad?`有 ${bad} 組無法準備，請看表格裡的說明。`:'')};render()}catch(e){wMsg={err:1,t:'打包時出錯：'+e.message};render()}finally{JOB--;btn.disabled=false;btn.textContent=old}}
 /* 內容可以是文字或 Blob */
 async function zipB(L){const F=[],seen=new Set();for(let[n,b]of L){for(let i=2,o=n;seen.has(n);i++)n=o.replace(/(\.\w+)$/,`_${i}$1`);seen.add(n);F.push([n,typeof b==='string'?b:new Uint8Array(await b.arrayBuffer())])}return new Blob([zip(F)],{type:'application/zip'})}
 const wAuto=()=>{const o=wOpen().some(g=>g.k==='ocr'||g.k==='src'||g.k==='head');return`<div class="row wauto"><label class="fbtn">匯入回答檔（JSON）<input type="file" id="wimp" accept=".json,.txt" multiple aria-label="匯入回答 JSON 檔"></label><button data-act="wjson">下載全部組別提示詞（JSON）</button>${o?'<button data-act="wzip">下載全部圖片（ZIP）</button>':''}<span class="soft">一次處理全部組別，也適合交給 AI 瀏覽器代理操作。</span></div>`};
@@ -2231,7 +2230,7 @@ const zyTry=async()=>{if(!EN()&&!ZY.ready)await zyLoad().catch(()=>{})};
 const outF=k=>fname(OUT[k][0],'html');
 const OUTOF=t=>graded().length?`<button class="big" data-act="outdl" data-k="${t}" style="margin:8px 0">下載網頁檔</button>`:'';
 const outRow=()=>S.students.length?`<p class="outdl"><span class="soft">下載成網頁檔，打開就能看或列印：</span>${Object.entries(OUT).map(([k,[n]])=>`<button class="link" data-act="outdl" data-k="${k}"${k==='gz'?S.students.some(s=>textOf(s))?'':' disabled':graded().length?'':' disabled'}>${k==='gz'&&WS()?'原稿加評語':n}</button>`).join('')}<button class="link" data-act="outppt"${graded().length?'':' disabled'}>講評投影片（PowerPoint）</button></p>`:'';
-const busyBtn=async(b,f)=>{const o=b.textContent;b.disabled=true;b.textContent='準備中…';try{await f()}finally{b.disabled=false;b.textContent=o}};
+const busyBtn=async(b,f)=>{const o=b.textContent;b.disabled=true;b.textContent='準備中…';JOB++;try{await f()}finally{JOB--;b.disabled=false;b.textContent=o}};
 /* 一鍵打包：某一種做不出來時，其他的照樣給，並說明少了什麼 */
 async function packAll(){graded().forEach(marksOf);await zyTry();await kitImgs();const F=[],miss=[],none=[];
  const add=async(n,f)=>{try{const b=await f();if(b)F.push([n,b]);else none.push(n.replace(/\.\w+$/,''))}catch(e){console.warn(n,e);miss.push(n)}};
@@ -2385,6 +2384,114 @@ Object.assign(ACT,{heads:async()=>{const L=hdList();if(run||!L.length)return;not
  run=new AbortController();const sig=run.signal;say('補讀抬頭',0);render();let ok=0,n=0;try{for(let i=0;i<L.length;i+=6){const B=L.slice(i,i+6),parts=[];for(let k=0;k<B.length;k++)for(const[m,d]of await shots(B[k]))parts.push({text:`照片 ${k+1}（${m}）`},{inlineData:{mimeType:'image/jpeg',data:d},mediaResolution:{level:'MEDIA_RESOLUTION_ULTRA_HIGH'}});parts.push({text:`以上共 ${B.length} 張照片，請讀出每一張的抬頭。`});
    const r=await relay('ocr',parts,HD_SCHEMA(),HD_ASK,sig);ok+=putHeads(B,r.data?.heads||[]);n+=B.length;say(`補讀抬頭，完成 ${n} / ${L.length} 張`,n/L.length)}notice={t:hdMsg(ok,n)}}
  catch(e){notice={err:1,t:e instanceof Stop?'已停止。':'補讀沒有完成：'+(e.message||'請稍後再試。')}}finally{run=null;dockSub='';say('',null);await saveNow();render()}}});
+
+/* ========== 專案：每份作業各自獨立，可以同時開在不同分頁 ==========
+   網址 #home 是全部專案，#new 是新專案，#p=代號 是某一個專案 */
+let HOME=false,LIST=[],JOB=0,LOCK=null,RN='',ROUTE=Promise.resolve(),PREFS={},USED='';
+const kvGet=k=>dbDo('kv','readonly',o=>o.get(k)),kvAll=p=>dbDo('kv','readonly',o=>o.getAll(IDBKeyRange.bound(p,p+'\uffff')));
+const txtSet=['topic','prompt','focus','roster'];
+/* 只有設定、還沒有內容時，不用留下空的專案 */
+const hasStuff=()=>!!(S.pages.length||S.students.length||S.out?.length||S.named||S.src&&(S.src.text||S.src.pics?.length)||txtSet.some(k=>String(S.set[k]||'').trim()));
+const autoName=()=>{const c={};for(const s of S.students){const t=titleOf(s);if(t)c[t]=(c[t]||0)+1}const t=S.set.topic.trim()||Object.entries(c).sort((a,b)=>b[1]-a[1])[0]?.[0]||kD_cls();return t||(WS()?'未命名的學習單':EN()?'未命名的英文作文':'未命名的作文')};
+const kD_cls=()=>String(S.set.kit?.cls||'').trim();
+const pName=()=>S.named&&S.name?S.name:autoName();
+const imgsOf=o=>[...o.pages,...(o.out||[]).flatMap(r=>r.P.map(x=>x.p)),...(o.src?.pics||[]),...[o.kit?.cover,...Object.values(o.kit?.img||{})].filter(Boolean)].map(p=>p.id);
+const metaOf=()=>({id:S.pid,name:pName(),named:!!S.named,created:S.created,updated:S.updated,pages:S.pages.length,todo:S.pages.filter(p=>!p.ocr).length,studs:S.students.length,graded:S.students.filter(s=>s.result).length,roster:S.set.roster.trim()?1:0,dir:S.dir||''});
+/* 換專案時帶著走的只有批改習慣，題目、名單和班級名稱不帶，免得套到別班 */
+const prefOf=set=>{const p=JSON.parse(JSON.stringify(set));for(const k of txtSet)delete p[k];if(p.kit)for(const k of['cls','bt','ptitle'])delete p.kit[k];return p};
+const blank=()=>({v:1,view:1,set:{...DEF,...JSON.parse(JSON.stringify(PREFS))},pages:[],students:[],cur:'all',demo:false,web:null,kit:null,out:[],src:null});
+const setHash=h=>history.replaceState(null,'',location.pathname+location.search+h);
+function saveNow(force){clearTimeout(saveT);if(HOME||S.demo||!db)return Promise.resolve();
+ PREFS=prefOf(S.set);if(!S.pid){if(force!==true&&!hasStuff())return dbDo('kv','readwrite',o=>o.put(PREFS,'prefs')).catch(()=>{});S.pid=uid()+uid();S.created=Date.now();setHash('#p='+S.pid);takeLock(S.pid);navigator.storage?.persist?.().catch(()=>{});drawBar()}
+ S.updated=Date.now();const id=S.pid,st=JSON.parse(JSON.stringify(S)),m=metaOf();
+ return dbDo('kv','readwrite',o=>{o.put(st,'p:'+id);o.put(PREFS,'prefs');return o.put(m,'m:'+id)}).then(()=>{dirSoon();const n=$('#pname');if(n&&document.activeElement!==n&&!S.named)n.value=m.name}).catch(()=>{notice={err:1,t:'瀏覽器的儲存空間不足，進度沒有存下來。請先匯出已完成的結果，或到「全部專案」刪除不需要的專案。'};render()})}
+/* 同一個專案只能開在一個分頁，免得兩邊互相蓋掉 */
+async function takeLock(id,tries=1){if(!navigator.locks)return true;for(let i=0;i<tries;i++){const ok=await new Promise(y=>navigator.locks.request('aji-essay:'+id,{ifAvailable:true},l=>{y(!!l);return l?new Promise(r=>{LOCK=r}):0}).catch(()=>y(true)));if(ok)return true;await new Promise(r=>setTimeout(r,200))}return false}
+const dropLock=()=>{LOCK?.();LOCK=null};
+function freeMem(){for(const u of URLS.values())URL.revokeObjectURL(u);URLS.clear();MEM.clear();for(const k of[...ENH.keys()])dropEnh(k);GF.clear();wPrep++;UNDO=null;wMsg=null;notice=null;keyMsg='';srcMsg='';gUrl=paste='';needDl=false;for(const d of['#dlg','#show'])if($(d)?.open)$(d).close()}
+const working=()=>run||adding||srcBusy||JOB;
+async function closeProj(){if(working())return false;await WQ;if(working())return false;await saveNow();await dirNow();freeMem();dropLock();DIR=null;DIRP='';S=blank();return true}
+async function loadProj(id){const o=await kvGet('p:'+id);if(o?.v!==1)return'找不到這個專案，可能已經刪除。';if(!await takeLock(id,6))return`「${(await kvGet('m:'+id))?.name||'這個專案'}」已經在另一個分頁開著，請到那個分頁操作，或先把它關掉。`;
+ S={...blank(),...o,pid:id,set:{...DEF,...o.set}};HOME=false;fixOld();for(const i of new Set([...S.pages,...(S.out||[]).flatMap(r=>r.P.map(x=>x.p))].map(p=>p.id))){const b=await dbDo('img','readonly',s=>s.get(i)).catch(()=>null);if(b)URLS.set(i,URL.createObjectURL(b))}
+ DIR=await kvGet('h:'+id).catch(()=>null)||null;DIRP=DIR?await DIR.queryPermission?.({mode:'readwrite'}).catch(()=>'denied')||'granted':'';if(DIR)dirSoon();return''}
+const loadList=async()=>{LIST=(await kvAll('m:').catch(()=>[])||[]).sort((a,b)=>b.updated-a.updated)};
+async function goHome(){S=blank();HOME=true;await loadList();try{const e=await navigator.storage.estimate();USED=e.usage>2e6?`目前共用了 ${Math.round(e.usage/1048576).toLocaleString()} MB。`:''}catch{}}
+/* 依網址決定要開哪一個。批改進行中不能離開 */
+const route=()=>ROUTE=ROUTE.then(async()=>{const h=location.hash,id=h.match(/^#p=([\w-]+)$/)?.[1],isNew=h==='#new';if(!db)return;if(id&&!HOME&&S.pid===id)return;if(isNew&&!HOME&&!S.pid&&!S.pages.length)return;if(!id&&!isNew&&HOME)return;
+ if(!HOME&&!await closeProj()){setHash(S.pid?'#p='+S.pid:'#new');notice={err:1,t:'還有工作在進行，請先等它完成或按「停止」。想同時處理別的專案，請在「全部專案」按右鍵，選「在新分頁開啟」。'};return render()}
+ notice=null;await loadList();if(id){const e=await loadProj(id);if(e){await goHome();setHash('#home');notice={err:1,t:e}}else if(S.view===4&&S.web){webBoard();scrollTo(0,0);return}}
+ else if(isNew){HOME=false;S=blank()}else await goHome();RN='';render();scrollTo(0,0)}).catch(e=>{console.error(e);notice={err:1,t:'開啟專案時出錯：'+e.message};render()});
+addEventListener('hashchange',route);
+/* 在專案清單直接放入檔案：開一個新專案 */
+function newHere(){HOME=false;S=blank();notice=null;history.pushState(null,'',location.pathname+location.search+'#new');render()}
+async function delProj(id){const m=LIST.find(x=>x.id===id);if(!m||!confirm(`要刪除專案「${m.name}」嗎？\n\n裡面的照片、文字和評語都會從這個瀏覽器刪除，無法復原。${m.dir?'\n資料夾裡已經存好的檔案不會刪除。':''}`))return;
+ if(!await takeLock(id)){notice={err:1,t:`「${m.name}」正在另一個分頁開著，請先把它關掉再刪除。`};return render()}
+ const o=await kvGet('p:'+id);await dbDo('kv','readwrite',k=>{k.delete('p:'+id);k.delete('h:'+id);return k.delete('m:'+id)});const I=o?imgsOf(o):[];if(I.length)await dbDo('img','readwrite',k=>{let r;for(const i of I)r=k.delete(i);return r});dropLock();await goHome();notice={t:`已刪除「${m.name}」。`};render()}
+async function renProj(id,name){name=name.trim().slice(0,60);RN='';if(name){if(!await takeLock(id)){notice={err:1,t:'這個專案正在另一個分頁開著，請到那個分頁改名稱。'};return render()}const o=await kvGet('p:'+id),m=await kvGet('m:'+id);if(o&&m){o.name=m.name=name;o.named=m.named=true;await dbDo('kv','readwrite',k=>{k.put(o,'p:'+id);return k.put(m,'m:'+id)})}dropLock();await loadList()}render()}
+const pStat=m=>!m.pages?'還沒加入作文':m.todo?`共 ${m.pages} 頁，還有 ${m.todo} 頁沒讀出文字`:m.graded<m.studs?`已批改 ${m.graded} / ${m.studs} 位`:`${m.studs} 位都批改好了`;
+const pDate=t=>new Date(t).toLocaleString('zh-TW',{year:new Date(t).getFullYear()===new Date().getFullYear()?undefined:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+function v0(){return`${noticeH()}<div class="row" style="margin-bottom:12px"><h2 style="margin:0 auto 0 0">全部專案</h2>${FSA?'<button data-act="diropen">從資料夾開啟專案</button>':''}<a class="btn primary" href="#new">新增專案</a></div>
+ <label class="drop" id="drop"><input type="file" id="hfiles" multiple accept="image/*,.pdf,application/pdf,.docx,.txt"><b>選擇或拖曳作文到這裡，直接建立新專案</b><span class="soft">一份作業一個專案，彼此不會混在一起</span></label>
+ ${LIST.length?`<ul class="plist">${LIST.map(m=>`<li><div class="pi">${RN===m.id?`<form data-ren="${m.id}" class="row"><input id="rn" value="${esc(m.name)}" maxlength="60" aria-label="專案名稱"><button class="primary">儲存</button><button type="button" data-act="rencancel">取消</button></form>`:`<a href="#p=${m.id}">${esc(m.name)}</a>`}<span class="soft">${esc(pStat(m))}<br>最後修改 ${esc(pDate(m.updated))}${m.dir?`，存放在「${esc(m.dir)}」`:''}</span></div>
+ <progress max="1" value="${m.studs&&!m.todo?m.graded/m.studs:0}" aria-label="批改進度"></progress><div class="row"><a class="btn" href="#p=${m.id}">${m.graded&&m.graded===m.studs&&!m.todo?'查看':m.pages?'繼續':'開啟'}</a><button data-act="ren" data-id="${m.id}" aria-label="重新命名 ${esc(m.name)}">重新命名</button><button class="danger" data-act="delproj" data-id="${m.id}" aria-label="刪除 ${esc(m.name)}">刪除</button></div></li>`).join('')}</ul>
+ <p class="soft">想同時處理兩份作業，可以在「繼續」上按右鍵，選「在新分頁開啟」。專案存在這個瀏覽器裡，清除瀏覽資料時會一起刪除。${USED}</p>`:'<p class="soft" style="margin-top:16px">還沒有專案。</p>'}`}
+/* 步驟上方那一條：回到清單、專案名稱、存放資料夾 */
+function drawBar(){const b=$('#pbar');b.hidden=HOME||!db;if(b.hidden||document.activeElement?.id==='pname')return;
+ b.innerHTML=`<div class="bar"><a href="#home">全部專案</a>${S.demo?'<b>範例</b>':`<label class="pn"><span class="soft">專案名稱</span><input id="pname" value="${esc(pName())}" maxlength="60"></label>${FSA?DIR?`<span class="soft pd">${DIRP==='granted'?`存放在「${esc(S.dir||DIR.name)}」`:`資料夾「${esc(S.dir||DIR.name)}」需要您再允許一次`}</span>${DIRP==='granted'?'':'<button class="link" data-act="dirallow">允許存取</button>'}<button class="link" data-act="dirset">更改</button><button class="link" data-act="diroff">不使用</button>`:'<button class="link" data-act="dirset">自訂存放資料夾</button>':''}`}</div>`}
+/* 從其他專案帶入名單 */
+const rosterFrom=()=>{const L=LIST.filter(m=>m.roster&&m.id!==S.pid);return S.set.roster.trim()||!L.length?'':`<select id="rfrom" aria-label="從其他專案帶入名單" style="margin-bottom:8px"><option value="">從其他專案帶入名單</option>${L.map(m=>`<option value="${m.id}">${esc(m.name)}（${esc(pDate(m.created))}）</option>`).join('')}</select>`};
+
+/* ---------- 自訂存放資料夾（Chrome、Edge 才有） ----------
+   成果直接存進資料夾，進度和照片也備份一份。瀏覽器裡的那份仍是主要的 */
+const FSA=typeof showDirectoryPicker==='function',PF='專案進度.json';
+let DIR=null,DIRP='',DT=null,DQ=Promise.resolve(),DSEEN=new Set();
+const safeN=n=>n.replace(/[\\/:*?"<>|\x00-\x1f]/g,'').replace(/[. ]+$/,'').trim().slice(0,60)||'作文專案';
+async function dirPut(h,name,data){const w=await(await h.getFileHandle(name,{create:true})).createWritable();try{await w.write(data);await w.close()}catch(e){await w.abort?.().catch(()=>{});throw e}}
+const dirRead=async h=>{try{return JSON.parse(await(await(await h.getFileHandle(PF)).getFile()).text())}catch{return null}};
+const dirSoon=()=>{clearTimeout(DT);if(DIR&&DIRP==='granted')DT=setTimeout(dirNow,2500)};
+function dirNow(){clearTimeout(DT);if(!DIR||DIRP!=='granted'||!S.pid)return Promise.resolve();const h=DIR,st=JSON.parse(JSON.stringify(S)),I=[...new Set(imgsOf(S))];
+ return DQ=DQ.then(async()=>{const d=await h.getDirectoryHandle('照片',{create:true});for(const i of I)if(!DSEEN.has(i)){const b=MEM.get(i)||await dbDo('img','readonly',o=>o.get(i));if(b){await dirPut(d,i+'.jpg',b);DSEEN.add(i)}}
+  /* 專案裡已經刪除的照片，資料夾也不留 */
+  const keep=new Set(I);for await(const[n,x]of d.entries())if(x.kind==='file'&&/^[a-z0-9]+\.jpg$/.test(n)&&!keep.has(n.slice(0,-4)))await d.removeEntry(n).catch(()=>{});
+  await dirPut(h,PF,JSON.stringify({app:'aji-essay',saved:st.updated,name:st.named?st.name:'',state:st}))}).catch(e=>{console.warn(e);if(h!==DIR)return;DIRP=e.name==='NotAllowedError'?'prompt':DIRP;if(e.name==='NotFoundError')DIRP='gone';toast(e.name==='NotFoundError'?'找不到存放資料夾，可能已經移動或刪除，請重新選擇。進度仍存在瀏覽器裡。':'這次沒有存進資料夾，進度仍存在瀏覽器裡。',1);drawBar()})}
+function toast(t,err){let d=$('#toast');if(!d){d=document.createElement('div');d.id='toast';d.setAttribute('role','status');if('popover'in d)d.popover='manual';document.body.append(d)}d.textContent=t;d.className=err?'err':'';try{d.hidePopover?.()}catch{}d.hidden=false;try{d.showPopover?.()}catch{}clearTimeout(toast.t);toast.t=setTimeout(()=>{try{d.hidePopover?.()}catch{}d.hidden=true},6000)}
+/* 成果檔存進「成果」資料夾；要附給 AI 的圖片和提示詞照舊下載 */
+function dl(b,n){if(DIR&&DIRP==='granted'&&n.startsWith('作文')){const h=DIR;DQ=DQ.then(async()=>{await dirPut(await h.getDirectoryHandle('成果',{create:true}),safeN(n),b);toast(`已存到「${h.name}」資料夾的「成果」：${n}`)}).catch(e=>{console.warn(e);dlRaw(b,n);toast('無法存進資料夾，已改成一般下載。',1)});return}dlRaw(b,n)}
+async function dirPick(){try{return await showDirectoryPicker({id:'aji-essay',mode:'readwrite',startIn:'documents'})}catch(e){if(e.name!=='AbortError')toast('無法使用這個資料夾，請換一個。',1);return null}}
+async function dirSet(){let h=await dirPick();if(!h)return;await saveNow(true);
+ /* 資料夾裡已經有別的專案時，替這個專案另開一個子資料夾 */
+ let x=await dirRead(h);if(x&&x.state?.pid!==S.pid){let n=safeN(pName()),k=await h.getDirectoryHandle(n,{create:true});x=await dirRead(k);if(x&&x.state?.pid!==S.pid)k=await h.getDirectoryHandle(n+' '+S.pid.slice(0,4),{create:true});h=k}
+ DIR=h;DIRP='granted';DSEEN=new Set();S.dir=h.name;await dbDo('kv','readwrite',o=>o.put(h,'h:'+S.pid));await saveNow();await dirNow();drawBar();if(DIRP==='granted')toast(`已設定。之後的成果和進度都會存到「${h.name}」。`)}
+/* 從資料夾讀回專案。檔案可能來自別處，先檢查代號，並去掉像程式碼的內容 */
+function dirClean(x){const bad=/<\s*[a-z!\/]/gi,go=(v,k)=>{if(typeof v==='string'){if(/^(id|sid|pid|b|tag|h|k|cur|batch)$/.test(k)&&!/^[\w.:-]*$/.test(v))throw new Error('bad id');return v.replace(bad,m=>'＜'+m.slice(1))}if(Array.isArray(v))return v.map(y=>go(y,k==='ids'||k==='pages'?'id':k));if(v&&typeof v==='object')return Object.fromEntries(Object.entries(v).filter(([n])=>n!=='__proto__').map(([n,y])=>[/[<>"'&]/.test(n)?'x':n,go(y,n)]));return v};return go(x,'')}
+async function dirImport(h){const x=await dirRead(h);if(x?.app!=='aji-essay'||x.state?.v!==1)return null;const st=dirClean(x.state),id=st.pid;if(!/^\w{6,40}$/.test(id)||!Array.isArray(st.pages)||!Array.isArray(st.students))return null;
+ const old=await kvGet('m:'+id);if(!await takeLock(id))return{id,busy:1};
+ try{if(!old||old.updated<(st.updated||0)){let d=null;try{d=await h.getDirectoryHandle('照片')}catch{}for(const i of imgsOf(st)){if(!/^\w+$/.test(i))continue;let f=null;try{f=await(await d.getFileHandle(i+'.jpg')).getFile()}catch{}if(f){const b=new Blob([await f.arrayBuffer()],{type:'image/jpeg'});await dbDo('img','readwrite',o=>o.put(b,i))}}
+   const hold=S,H=HOME;S={...blank(),...st,set:{...DEF,...st.set},dir:h.name};const m=metaOf(),s2=S;S=hold;HOME=H;await dbDo('kv','readwrite',o=>{o.put(s2,'p:'+id);return o.put(m,'m:'+id)})}
+  await dbDo('kv','readwrite',o=>o.put(h,'h:'+id))}finally{dropLock()}return{id,kept:old&&old.updated>(st.updated||0)}}
+async function dirOpen(){const h=await dirPick();if(!h)return;JOB++;say('讀取資料夾',null);const R=[];const find=async(d,n)=>{const a=await dirImport(d).catch(e=>{console.warn(e);return null});if(a)R.push(a);if(n<2)for await(const[k,x]of d.entries())if(x.kind==='directory'&&k!=='照片'&&k!=='成果')await find(x,n+1)};try{await find(h,0)}catch(e){console.warn(e)}finally{JOB--;say('',null)}
+ if(!R.length){notice={err:1,t:'這個資料夾裡沒有專案。請選擇當初存放專案、裡面有「專案進度.json」的資料夾。'};return render()}
+ if(R.length===1&&!R[0].busy){location.hash='#p='+R[0].id;return}await loadList();notice={t:`已從資料夾讀回 ${R.length} 個專案。${R.some(r=>r.busy)?'正在別的分頁開著的專案沒有更動。':''}`};render()}
+document.addEventListener('submit',e=>{const id=e.target.dataset?.ren;if(id){e.preventDefault();renProj(id,$('#rn').value)}});
+document.addEventListener('change',async e=>{const t=e.target;if(t.id==='hfiles'){const F=[...t.files];if(F.length)addFiles(F)}
+ else if(t.id==='pname'){const v=t.value.trim();S.named=!!v&&v!==autoName();S.name=S.named?v:'';await saveNow();t.blur();drawBar()}
+ else if(t.id==='rfrom'&&t.value){const o=await kvGet('p:'+t.value);if(o?.set?.roster){S.set.roster=o.set.roster;save();render()}}});
+document.addEventListener('keydown',e=>{if(e.target.id==='pname'&&e.key==='Enter')e.target.blur();if(e.target.id==='rn'&&e.key==='Escape'){RN='';render()}});
+/* 舊版只有一份進度，第一次打開時變成一個專案 */
+async function migrate(){const o=await kvGet('state');if(!o)return'';PREFS=prefOf({...DEF,...o.set});S={...blank(),...o,set:{...DEF,...o.set}};let id='';
+ if(!S.demo&&hasStuff()){id='L'+hash(S.pages[0]?.id||'x')+'000000';S.pid=id;S.created=S.updated=Date.now();const st=JSON.parse(JSON.stringify(S)),m=metaOf();await dbDo('kv','readwrite',k=>{k.put(st,'p:'+id);k.put(m,'m:'+id);k.put(PREFS,'prefs');return k.delete('state')})}
+ else{const I=imgsOf(S);await dbDo('kv','readwrite',k=>{k.put(PREFS,'prefs');return k.delete('state')});if(I.length)await dbDo('img','readwrite',k=>{let r;for(const i of I)r=k.delete(i);return r})}
+ S=blank();return id}
+async function boot(){db=await openDB();KEY=ls.get('aji-key')||'';if(!db){notice={err:1,t:'這個瀏覽器不能儲存進度（可能是無痕模式）。關閉網頁後資料會消失，請做完就下載。'};if(SRCOPEN)S.set.lang='ws';return render()}
+ let old='';try{old=await migrate();PREFS=await kvGet('prefs')||{}}catch(e){console.warn(e)}S=blank();await loadList();
+ if(old&&!location.hash)setHash('#p='+old);const h=location.hash;
+ if(!h&&(SRCOPEN||!LIST.length)||h==='#new'){if(SRCOPEN)S.set.lang='ws';return render()}
+ HOME=true;if(!/^#p=/.test(h)){await goHome();return render()}
+ await route();if(!HOME&&!notice&&S.view!==4&&S.pages.length&&(plan().P||plan().G))notice={t:'已找回上次的進度，可以接著做。'};if(old&&!HOME)notice={t:`原本的進度已經存成專案「${pName()}」。按上面的「全部專案」可以新增或切換。`};if(notice)render()}
+Object.assign(ACT,{ren:d=>{RN=d.id;render();$('#rn')?.select()},rencancel:()=>{RN='';render()},delproj:d=>delProj(d.id),dirset:()=>dirSet(),diropen:()=>dirOpen(),
+ dirallow:async()=>{DIRP=await DIR.requestPermission({mode:'readwrite'}).catch(()=>'denied');drawBar();if(DIRP==='granted'){DSEEN=new Set();dirNow()}else toast('沒有取得允許，成果會照一般方式下載。',1)},
+ diroff:async()=>{await DQ;DIR=null;DIRP='';S.dir='';await dbDo('kv','readwrite',o=>o.delete('h:'+S.pid));save();drawBar();toast('之後的成果會照一般方式下載。資料夾裡原有的檔案不會刪除。')}});
+boot();
 </script>
 </body>
 </html>
